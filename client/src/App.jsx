@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './App.css'
 
-const API = 'http://localhost:5000/api/v1'
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '')
 const AuthContext = createContext(null)
 
 async function api(path, options = {}) {
@@ -191,7 +191,18 @@ function ListingDetail() {
 function AuthPage({ mode }) {
   const { login, register } = useAuth()
   const [values, setValues] = useState({ name: '', email: '', password: '', capabilities: ['buyer'] })
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    const messages = {
+      account_exists: 'An account already exists for this email. Sign in with your password first.',
+      account_unavailable: 'This account is currently unavailable.',
+      cancelled: 'Google sign-in was cancelled.',
+      google_login_failed: 'Google sign-in could not be completed. Please try again.',
+      google_profile_invalid: 'Google did not return a verified account profile.',
+      invalid_state: 'The sign-in session expired. Please try again.',
+      not_configured: 'Google sign-in is not configured yet.'
+    }
+    return messages[new URLSearchParams(window.location.search).get('oauth_error')] || ''
+  })
   const submit = async event => {
     event.preventDefault()
     setError('')
@@ -201,7 +212,7 @@ function AuthPage({ mode }) {
       window.location.href = '/dashboard'
     } catch (requestError) { setError(requestError.message) }
   }
-  return <main className="authPage"><section className="authPanel"><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><form onSubmit={submit}>
+  return <main className="authPage"><section className="authPanel"><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
     {mode === 'register' && <label>Full name<input value={values.name} onChange={e => setValues({ ...values, name: e.target.value })} required /></label>}
     <label>Email address<input type="email" value={values.email} onChange={e => setValues({ ...values, email: e.target.value })} required /></label>
     <label>Password<input type="password" minLength="8" value={values.password} onChange={e => setValues({ ...values, password: e.target.value })} required /></label>

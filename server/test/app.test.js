@@ -2,6 +2,33 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from '../src/app.js'
 
+async function request(path) {
+  const server = createApp().listen(0)
+  await new Promise(resolve => server.once('listening', resolve))
+  const address = server.address()
+  try {
+    return await fetch(`http://127.0.0.1:${address.port}${path}`, { redirect: 'manual' })
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+}
+
+async function withEnvironment(values, callback) {
+  const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]))
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+  try {
+    return await callback()
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+}
+
 test('health endpoint returns the API status envelope', async () => {
   const server = createApp().listen(0)
   await new Promise(resolve => server.once('listening', resolve))
@@ -11,5 +38,90 @@ test('health endpoint returns the API status envelope', async () => {
   assert.equal(response.status, 200)
   assert.equal(body.success, true)
   assert.equal(body.data.status, 'ok')
+  assert.ok(['connected', 'disconnected'].includes(body.data.database))
   await new Promise(resolve => server.close(resolve))
+})
+
+test('readiness endpoint reports database disconnection', async () => {
+  const server = createApp().listen(0)
+  await new Promise(resolve => server.once('listening', resolve))
+  const address = server.address()
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/ready`)
+  const body = await response.json()
+  assert.equal(response.status, 503)
+  assert.equal(body.success, false)
+  assert.equal(body.data.database, 'disconnected')
+  await new Promise(resolve => server.close(resolve))
+})
+
+test('unknown API routes return the standard not-found envelope', async () => {
+  const server = createApp().listen(0)
+  await new Promise(resolve => server.once('listening', resolve))
+  const address = server.address()
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/not-a-route`)
+  const body = await response.json()
+  assert.equal(response.status, 404)
+  assert.equal(body.success, false)
+  assert.equal(body.error.code, 'NOT_FOUND')
+  await new Promise(resolve => server.close(resolve))
+})
+
+test('current-user endpoint returns a null user when logged out', async () => {
+  const server = createApp().listen(0)
+  await new Promise(resolve => server.once('listening', resolve))
+  const address = server.address()
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/auth/me`)
+  const body = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(body.success, true)
+  assert.equal(body.data, null)
+  await new Promise(resolve => server.close(resolve))
+})
+
+test('Google sign-in returns a clear frontend error when OAuth is not configured', async () => {
+  await withEnvironment({
+    GOOGLE_CLIENT_ID: undefined,
+    GOOGLE_CLIENT_SECRET: undefined,
+    GOOGLE_CALLBACK_URL: undefined,
+    CLIENT_ORIGIN: 'http://localhost:5173'
+  }, async () => {
+    const response = await request('/api/v1/auth/google')
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('location'), 'http://localhost:5173/login?oauth_error=not_configured')
+  })
+})
+
+test('Google sign-in creates a state-bound authorization redirect', async () => {
+  await withEnvironment({
+    GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'test-client-secret',
+    GOOGLE_CALLBACK_URL: 'http://localhost:5000/api/v1/auth/google/callback',
+    CLIENT_ORIGIN: 'http://localhost:5173',
+    NODE_ENV: 'development'
+  }, async () => {
+    const response = await request('/api/v1/auth/google')
+    const location = new URL(response.headers.get('location'))
+    assert.equal(response.status, 302)
+    assert.equal(location.origin, 'https://accounts.google.com')
+    assert.equal(location.searchParams.get('client_id'), 'test-client-id.apps.googleusercontent.com')
+    assert.equal(location.searchParams.get('redirect_uri'), 'http://localhost:5000/api/v1/auth/google/callback')
+    assert.ok(location.searchParams.get('state'))
+    assert.ok(location.searchParams.get('nonce'))
+    assert.match(response.headers.get('set-cookie'), /lc_google_state/)
+    assert.match(response.headers.get('set-cookie'), /lc_google_nonce/)
+  })
+})
+
+test('Google callback rejects requests with mismatched OAuth state', async () => {
+  await withEnvironment({
+    GOOGLE_CLIENT_ID: 'test-client-id.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'test-client-secret',
+    GOOGLE_CALLBACK_URL: 'http://localhost:5000/api/v1/auth/google/callback',
+    CLIENT_ORIGIN: 'http://localhost:5173',
+    NODE_ENV: 'development'
+  }, async () => {
+    const response = await request('/api/v1/auth/google/callback?state=attacker-state&code=fake-code')
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('location'), 'http://localhost:5173/login?oauth_error=invalid_state')
+  })
 })

@@ -14,10 +14,37 @@ A Nigeria-first land marketplace and professional community built with React, Vi
 npm install
 npm install --prefix server
 npm install --prefix client
-copy server\.env.example server\.env
 ```
 
-Set `MONGODB_URI`, `SESSION_SECRET` and `CLIENT_ORIGIN` in `server/.env`.
+Create `server/.env` with these settings. Keep the file private and never
+paste credentials into chat or commit them:
+
+```text
+NODE_ENV=development
+PORT=5000
+MONGODB_URI=<your MongoDB connection string>
+CLIENT_ORIGIN=http://localhost:5173
+SESSION_SECRET=<at least 32 random characters>
+GOOGLE_CLIENT_ID=<Google OAuth client ID>
+GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
+GOOGLE_CALLBACK_URL=http://localhost:5000/api/v1/auth/google/callback
+```
+
+In production, set `NODE_ENV=production`, `MONGODB_URI`, `SESSION_SECRET`
+(at least 32 characters), and `CLIENT_ORIGIN` in the hosting provider's
+environment settings. `CLIENT_ORIGIN` accepts comma-separated frontend
+origins. Configure the MongoDB Atlas network access list to allow the
+hosting environment to connect.
+
+The client uses `VITE_API_URL` to choose the API base URL. Vite embeds
+`VITE_` variables in the browser bundle, so this value is public by
+design and must only contain the public API URL (never a credential or
+secret). It defaults to `http://localhost:5000/api/v1`; set it in
+Vercel's frontend build environment to
+`https://<your-render-service>.onrender.com/api/v1`, then redeploy the
+frontend. Keep `MONGODB_URI`, `SESSION_SECRET` and
+`GOOGLE_CLIENT_SECRET` as server-only Render environment variables
+without a `VITE_` prefix.
 
 ## Run
 
@@ -27,7 +54,21 @@ npm run dev
 
 - Client: http://localhost:5173
 - API: http://localhost:5000
-- Health: http://localhost:5000/api/v1/health
+- Liveness: http://localhost:5000/api/v1/health
+- Readiness (requires MongoDB): http://localhost:5000/api/v1/ready
+
+The API exits instead of accepting traffic if MongoDB cannot connect.
+The root `render.yaml` configures the API service with `server` as its
+root directory, `npm install` as its build command, `npm start` as its
+start command, and `/api/v1/ready` as its health-check path. Sync that
+Blueprint in Render or apply those same settings to an existing service.
+Add the MongoDB URI and Vercel origin in Render's environment settings.
+In Google Cloud Console, allow `http://localhost:5173` as a JavaScript
+origin and `http://localhost:5000/api/v1/auth/google/callback` as the
+local authorized redirect URI. In production, set `GOOGLE_CALLBACK_URL`
+to `https://<your-render-api>.onrender.com/api/v1/auth/google/callback`
+and register that exact URI with Google. The first origin in
+`CLIENT_ORIGIN` is where OAuth redirects back to the frontend.
 
 ## Tests and build
 

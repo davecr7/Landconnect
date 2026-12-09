@@ -4,8 +4,9 @@ import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
 import mongoose from 'mongoose'
 import { z } from 'zod'
+import { OAuth2Client } from 'google-auth-library'
 import { User } from '../../models/User.js'
-import { requireAuth } from '../../middleware/auth.js'
+import { getAllowedOrigins } from '../../config/environment.js'
 
 export const authRouter = Router()
 
@@ -30,6 +31,124 @@ function issueSession(res, user) {
     maxAge: 7 * 24 * 60 * 60 * 1000
   })
 }
+
+function googleOAuthConfig() {
+  const clientId = process.env.GOOGLE_CLIENT_ID
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET
+  const callbackUrl = process.env.GOOGLE_CALLBACK_URL ||
+    (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000/api/v1/auth/google/callback')
+  if (!clientId || !clientSecret || !callbackUrl) return null
+  return { clientId, clientSecret, callbackUrl }
+}
+
+function safeEqual(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string') return false
+  const leftBuffer = Buffer.from(left)
+  const rightBuffer = Buffer.from(right)
+  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer)
+}
+
+function clearGoogleState(res) {
+  const options = { path: '/api/v1/auth/google' }
+  res.clearCookie('lc_google_state', options)
+  res.clearCookie('lc_google_nonce', options)
+}
+
+function redirectOAuthError(res, error) {
+  const origin = getAllowedOrigins()[0] || 'http://localhost:5173'
+  const destination = new URL('/login', origin)
+  destination.searchParams.set('oauth_error', error)
+  return res.redirect(303, destination.toString())
+}
+
+authRouter.get('/google', (req, res) => {
+  const config = googleOAuthConfig()
+  if (!config) {
+    return redirectOAuthError(res, 'not_configured')
+  }
+
+  const state = crypto.randomBytes(32).toString('hex')
+  const nonce = crypto.randomBytes(32).toString('hex')
+  const cookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 10 * 60 * 1000,
+    path: '/api/v1/auth/google'
+  }
+  res.cookie('lc_google_state', state, cookieOptions)
+  res.cookie('lc_google_nonce', nonce, cookieOptions)
+
+  const client = new OAuth2Client(config.clientId, config.clientSecret, config.callbackUrl)
+  const authorizationUrl = client.generateAuthUrl({
+    access_type: 'online',
+    prompt: 'select_account',
+    scope: ['openid', 'email', 'profile'],
+    state,
+    nonce
+  })
+  return res.redirect(302, authorizationUrl)
+})
+
+authRouter.get('/google/callback', async (req, res) => {
+  const config = googleOAuthConfig()
+  if (!config) {
+    clearGoogleState(res)
+    return redirectOAuthError(res, 'not_configured')
+  }
+
+  const { state, code, error: providerError } = req.query
+  const stateCookie = req.cookies?.lc_google_state
+  const nonceCookie = req.cookies?.lc_google_nonce
+  clearGoogleState(res)
+
+  if (!safeEqual(state, stateCookie) || typeof nonceCookie !== 'string') {
+    return redirectOAuthError(res, 'invalid_state')
+  }
+  if (providerError || typeof code !== 'string') {
+    return redirectOAuthError(res, 'cancelled')
+  }
+
+  try {
+    const client = new OAuth2Client(config.clientId, config.clientSecret, config.callbackUrl)
+    const { tokens } = await client.getToken(code)
+    if (!tokens.id_token) return redirectOAuthError(res, 'google_login_failed')
+
+    const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: config.clientId })
+    const profile = ticket.getPayload()
+    if (!profile?.sub || !profile.email || profile.email_verified !== true || !safeEqual(profile.nonce, nonceCookie)) {
+      return redirectOAuthError(res, 'google_profile_invalid')
+    }
+
+    let user = await User.findOne({ googleSubject: profile.sub }).select('+googleSubject')
+    if (!user) {
+      const email = profile.email.toLowerCase()
+      const existingUser = await User.findOne({ email }).select('+googleSubject')
+      if (existingUser) return redirectOAuthError(res, 'account_exists')
+
+      try {
+        user = await User.create({
+          name: profile.name || profile.given_name || email.split('@')[0],
+          email,
+          avatar: profile.picture,
+          googleSubject: profile.sub,
+          capabilities: ['buyer']
+        })
+      } catch (createError) {
+        if (createError.code !== 11000) throw createError
+        user = await User.findOne({ googleSubject: profile.sub }).select('+googleSubject')
+        if (!user) return redirectOAuthError(res, 'account_exists')
+      }
+    }
+
+    if (user.accountStatus !== 'active') return redirectOAuthError(res, 'account_unavailable')
+    issueSession(res, user)
+    const origin = getAllowedOrigins()[0] || 'http://localhost:5173'
+    return res.redirect(303, new URL('/', origin).toString())
+  } catch {
+    return redirectOAuthError(res, 'google_login_failed')
+  }
+})
 
 authRouter.post('/register', async (req, res, next) => {
   try {
@@ -71,13 +190,23 @@ authRouter.post('/login', async (req, res, next) => {
   }
 })
 
-authRouter.post('/logout', requireAuth, (_req, res) => {
+authRouter.post('/logout', (_req, res) => {
   res.clearCookie('lc_session')
   res.status(204).send()
 })
 
-authRouter.get('/me', requireAuth, (req, res) => {
-  res.json({ success: true, data: publicUser(req.user) })
+authRouter.get('/me', async (req, res) => {
+  const token = req.cookies?.lc_session
+  if (!token) return res.json({ success: true, data: null })
+
+  try {
+    const payload = jwt.verify(token, process.env.SESSION_SECRET || 'development-only-secret')
+    const user = await User.findById(payload.sub)
+    if (!user || user.accountStatus !== 'active') return res.json({ success: true, data: null })
+    res.json({ success: true, data: publicUser(user) })
+  } catch {
+    res.json({ success: true, data: null })
+  }
 })
 
 const resetTokens = new mongoose.model('PasswordResetToken', new mongoose.Schema({

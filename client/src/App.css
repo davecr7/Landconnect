@@ -88,6 +88,9 @@
 .authPanel form { display:grid; gap:16px; }
 .authPanel fieldset { border:0; padding:0; display:flex; gap:12px; }
 .authPanel legend { font-weight:700; font-size:13px; margin-bottom:8px; }
+.authPanel .googleButton { width:100%; background:#fff; color:#27362e; border:1px solid var(--border); }
+.authDivider { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:12px; margin:18px 0; }
+.authDivider::before,.authDivider::after { content:""; height:1px; background:var(--border); flex:1; }
 .checkLabel { flex-direction:row!important; align-items:center; text-transform:capitalize; }
 .listingForm { max-width:820px; background:#fff; border:1px solid var(--border); border-radius:14px; padding:24px; display:grid; gap:18px; }
 .listingForm fieldset { border:0; border-bottom:1px solid var(--border); padding:0 0 20px; display:grid; gap:14px; }
