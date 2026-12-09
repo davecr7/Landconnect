@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    { "source": "/explore", "destination": "/" },
+    { "source": "/listings/:id", "destination": "/" },
+    { "source": "/login", "destination": "/" },
+    { "source": "/register", "destination": "/" },
+    { "source": "/sell", "destination": "/" },
+    { "source": "/dashboard", "destination": "/" },
+    { "source": "/community", "destination": "/" },
+    { "source": "/consultants", "destination": "/" },
+    { "source": "/admin", "destination": "/" }
+  ]
+}
