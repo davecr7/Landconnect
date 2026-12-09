@@ -40,12 +40,6 @@ function AuthProvider({ children }) {
 
 const useAuth = () => useContext(AuthContext)
 
-const sampleListings = [
-  { _id: 'demo-1', title: '2-acre parcel in Ibeju-Lekki', price: 18500000, currency: 'NGN', location: { state: 'Lagos', city: 'Ibeju-Lekki', area: 'Eleko' }, landArea: { value: 2, unit: 'acre' }, moderationStatus: 'published', listingStatus: 'available', images: [{ url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80' }] },
-  { _id: 'demo-2', title: 'Residential plot near Aso Rock', price: 32000000, currency: 'NGN', location: { state: 'FCT', city: 'Abuja', area: 'Life Camp' }, landArea: { value: 600, unit: 'sqm' }, moderationStatus: 'published', listingStatus: 'available', images: [{ url: 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&w=900&q=80' }] },
-  { _id: 'demo-3', title: 'Farmland with road access', price: 9500000, currency: 'NGN', location: { state: 'Oyo', city: 'Ibadan', area: 'Moniya' }, landArea: { value: 4, unit: 'acre' }, moderationStatus: 'published', listingStatus: 'available', images: [{ url: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=900&q=80' }] }
-]
-
 function Header() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
@@ -66,11 +60,12 @@ function Header() {
 }
 
 function Footer() {
-  return <footer className="footer"><div><strong>LandConnect</strong><p>Find land. Connect with experts. Make informed moves.</p></div><div><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></div><p className="footerNote">LandConnect is a discovery platform, not a legal title or ownership guarantee.</p></footer>
+  return <footer className="footer"><div><strong>LandConnect</strong><p>A place to find land listings and contact sellers in Nigeria.</p></div><div><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></div><p className="footerNote">Listing details are provided by sellers. Verify ownership, boundaries and documents independently before payment.</p></footer>
 }
 
 function PropertyCard({ property }) {
   const image = property.images?.[0]?.url
+  const place = [property.location?.area, property.location?.city, property.location?.state].filter(Boolean).join(', ')
   const listingStatus = property.listingStatus === 'sold'
     ? 'Sold'
     : property.listingStatus === 'under_offer'
@@ -78,12 +73,12 @@ function PropertyCard({ property }) {
       : 'Available'
   return <article className="propertyCard">
     <Link to={`/listings/${property._id}`} aria-label={`View ${property.title}`}>
-      {image ? <img src={image} alt="" /> : <div className="imagePlaceholder">LandConnect</div>}
+      {image ? <img src={image} alt={`${property.title}${place ? ` in ${place}` : ''}`} /> : <div className="imagePlaceholder">No photo provided</div>}
       <div className="propertyBody">
         <div className="statusRow"><span className="status">{listingStatus}</span><span>{property.location?.state}</span></div>
         <h3>{property.title}</h3>
-        <p className="location">{property.location?.area ? `${property.location.area}, ` : ''}{property.location?.city}</p>
-        <div className="propertyMeta"><strong>NGN {Number(property.price).toLocaleString()}</strong><span>{property.landArea?.value} {property.landArea?.unit}</span></div>
+        <p className="location">{place || 'Location not provided'}</p>
+        <div className="propertyMeta"><strong>{property.currency || 'NGN'} {Number(property.price).toLocaleString()}</strong><span>{property.landArea?.value} {property.landArea?.unit}</span></div>
       </div>
     </Link>
   </article>
@@ -109,27 +104,38 @@ function SearchBar({ compact = false }) {
 }
 
 function Home() {
+  const [properties, setProperties] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api('/properties')
+      .then(body => setProperties(body.data))
+      .catch(() => setError('Current listings could not be loaded. Please try again later.'))
+      .finally(() => setLoading(false))
+  }, [])
   return <>
     <section className="heroSection">
-      <div className="heroCopy"><p className="eyebrow">Nigeria's land discovery network</p><h1>Find land. Connect with experts. <span>Move with confidence.</span></h1><p>Explore land opportunities, ask informed questions and connect with people who can help you make your next move.</p><SearchBar /></div>
-      <div className="heroVisual"><div className="heroImage"></div><div className="trustCard"><strong>Trust comes first</strong><p>Every listing states what is seller-provided and what still needs independent due diligence.</p></div></div>
+      <div className="heroCopy"><p className="eyebrow">LandConnect · Nigeria</p><h1>Find land. Check the details.</h1><p>Browse land listings by location, compare the information sellers provide and contact them directly. Verify ownership and documents independently before you commit.</p><SearchBar /><Link className="heroBrowseLink" to="/explore">Browse all listings</Link></div>
+      <div className="heroVisual"><div className="heroImage" role="img" aria-label="Open green farmland"></div><div className="trustCard"><strong>Do your checks</strong><p>Confirm the seller's identity, title and boundaries with an independent professional.</p></div></div>
     </section>
-    <section className="section"><div className="sectionHeading"><div><p className="eyebrow">Fresh opportunities</p><h2>Recent land listings</h2></div><Link className="textLink" to="/explore">View all lands</Link></div><div className="propertyGrid">{sampleListings.map(property => <PropertyCard property={property} key={property._id} />)}</div></section>
-    <section className="section splitSection"><div><p className="eyebrow">Community knowledge</p><h2>Learn from the community</h2><p>Questions, practical insights and conversations around buying, selling and developing land.</p><Link className="secondaryButton" to="/community">Explore discussions</Link></div><div className="insightList"><article><span>Buying</span><h3>What to confirm before visiting a property</h3></article><article><span>Documentation</span><h3>Questions to ask before engaging a lawyer</h3></article></div></section>
+    <section className="section"><div className="sectionHeading"><div><p className="eyebrow">From sellers</p><h2>Recent listings</h2></div><Link className="textLink" to="/explore">View all listings</Link></div>{loading ? <div className="loadingGrid">{[1, 2, 3].map(item => <div className="skeleton" key={item}></div>)}</div> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p><Link className="secondaryButton" to="/explore">Open listings</Link></div> : properties.length ? <div className="propertyGrid">{properties.slice(0, 3).map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>New seller listings will appear here once they are published.</p><Link className="secondaryButton" to="/explore">Browse listings</Link></div>}</section>
+    <section className="section splitSection"><div><p className="eyebrow">Before you buy</p><h2>Take time to verify the details.</h2><p>Ask for the relevant documents, confirm the seller's authority to sell, and get independent advice on title and boundaries.</p><Link className="secondaryButton" to="/consultants">Find a consultant</Link></div><div className="insightList"><article><span>01</span><h3>Review the documents with a qualified professional.</h3></article><article><span>02</span><h3>Visit the site and confirm its boundaries and access.</h3></article></div></section>
   </>
 }
 
 function Explore() {
   const [params] = useSearchParams()
-  const [properties, setProperties] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState({ key: '', properties: [], error: '' })
+  const requestKey = `${params.toString()}|${retry}`
   useEffect(() => {
     api(`/properties?${params.toString()}`)
-      .then(body => setProperties(body.data))
-      .catch(() => { setError('Listings could not be loaded. Showing sample opportunities.'); setProperties(sampleListings) })
-      .finally(() => setLoading(false))
-  }, [params])
+      .then(body => setResult({ key: requestKey, properties: body.data, error: '' }))
+      .catch(() => setResult({ key: requestKey, properties: [], error: 'Listings could not be loaded. Check your connection and try again.' }))
+  }, [params, requestKey])
+  const loading = result.key !== requestKey
+  const properties = loading ? [] : result.properties
+  const error = loading ? '' : result.error
   const sort = params.get('sort') || 'newest'
   const navigate = useNavigate()
   const setSort = value => {
@@ -138,13 +144,13 @@ function Explore() {
     navigate(`/explore?${next}`)
   }
   const clearFilters = () => navigate('/explore')
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Discover</p><h1>Explore lands</h1></div><SearchBar compact /><div className="filters"><button type="button" className={sort === 'newest' ? 'filterActive' : ''} onClick={() => setSort('newest')}>Newest</button><button type="button" className={sort === 'price_asc' ? 'filterActive' : ''} onClick={() => setSort('price_asc')}>Lowest price</button><button type="button" className={sort === 'price_desc' ? 'filterActive' : ''} onClick={() => setSort('price_desc')}>Highest price</button>{params.size > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}</div>{loading ? <div className="loadingGrid">{[1,2,3].map(i => <div className="skeleton" key={i}></div>)}</div> : error ? <><p className="notice" role="status">{error}</p><div className="propertyGrid">{properties.map(property => <PropertyCard property={property} key={property._id} />)}</div></> : properties.length ? <div className="propertyGrid">{properties.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h2>No matching lands yet</h2><p>Try a different location or clear your filters.</p><button type="button" className="secondaryButton" onClick={clearFilters}>Clear filters</button></div>}</main>
+  return <main className="page"><div className="pageHeading"><p className="eyebrow">Land listings</p><h1>Explore lands</h1><p>Search available listings and contact sellers for more information.</p></div><SearchBar compact /><div className="filters"><button type="button" className={sort === 'newest' ? 'filterActive' : ''} onClick={() => setSort('newest')}>Newest</button><button type="button" className={sort === 'price_asc' ? 'filterActive' : ''} onClick={() => setSort('price_asc')}>Lowest price</button><button type="button" className={sort === 'price_desc' ? 'filterActive' : ''} onClick={() => setSort('price_desc')}>Highest price</button>{params.size > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}</div>{loading ? <div className="loadingGrid">{[1,2,3].map(i => <div className="skeleton" key={i}></div>)}</div> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p><button type="button" className="secondaryButton" onClick={() => setRetry(value => value + 1)}>Try again</button></div> : properties.length ? <div className="propertyGrid">{properties.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h2>No matching lands yet</h2><p>Try a different location or clear your filters.</p><button type="button" className="secondaryButton" onClick={clearFilters}>Clear filters</button></div>}</main>
 }
 
 function ListingDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const [property, setProperty] = useState(null)
+  const [loadResult, setLoadResult] = useState({ id: null, property: null, error: '' })
   const [message, setMessage] = useState('')
   const [notice, setNotice] = useState('')
   const [saved, setSaved] = useState(false)
@@ -152,9 +158,11 @@ function ListingDetail() {
   const [reportReason, setReportReason] = useState('misleading_information')
   const [reportDetails, setReportDetails] = useState('')
   useEffect(() => {
-    if (id?.startsWith('demo-')) setProperty(sampleListings.find(item => item._id === id))
-    else api(`/properties/${id}`).then(body => setProperty(body.data)).catch(error => setNotice(error.message))
+    api(`/properties/${id}`)
+      .then(body => setLoadResult({ id, property: body.data, error: '' }))
+      .catch(error => setLoadResult({ id, property: null, error: error.message }))
   }, [id])
+  const property = loadResult.id === id ? loadResult.property : null
   const sendEnquiry = async event => {
     event.preventDefault()
     if (!user) { setNotice('Sign in to send an enquiry.'); return }
@@ -162,10 +170,6 @@ function ListingDetail() {
   }
   const toggleSaved = async () => {
     if (!user) { setNotice('Sign in to save this property.'); return }
-    if (id?.startsWith('demo-')) {
-      setNotice('Sign in to save real listings. This is a sample listing.')
-      return
-    }
     try {
       if (saved) await api(`/properties/${id}/save`, { method: 'DELETE' })
       else await api(`/properties/${id}/save`, { method: 'POST' })
@@ -176,7 +180,6 @@ function ListingDetail() {
   const submitReport = async event => {
     event.preventDefault()
     if (!user) { setNotice('Sign in to report this listing.'); setReportOpen(false); return }
-    if (id?.startsWith('demo-')) { setNotice('Sample listings cannot be reported.'); setReportOpen(false); return }
     try {
       await api('/reports', { method: 'POST', body: JSON.stringify({ targetType: 'property', target: id, reason: reportReason, details: reportDetails }) })
       setNotice('Report submitted for moderator review.')
@@ -184,7 +187,7 @@ function ListingDetail() {
       setReportDetails('')
     } catch (error) { setNotice(error.message) }
   }
-  if (!property) return <main className="page"><div className="emptyState"><h1>Listing unavailable</h1><p>{notice || 'Loading property...'}</p></div></main>
+  if (!property) return <main className="page"><div className="emptyState"><h1>{loadResult.id === id && loadResult.error ? 'Listing unavailable' : 'Loading listing...'}</h1><p>{loadResult.id === id ? loadResult.error : 'Please wait while we load the listing.'}</p></div></main>
   return <main className="page detailPage"><Link className="backLink" to="/explore">Back to results</Link><div className="detailGrid"><div>{property.images?.[0]?.url ? <img className="detailImage" src={property.images[0].url} alt="" /> : <div className="detailImage imagePlaceholder">Property image</div>}<div className="trustNotice"><strong>Seller-provided information</strong><p>This listing has not been represented as a legal guarantee of ownership or title. Confirm identity, title, boundaries and other due diligence independently before payment or an agreement.</p></div></div><aside className="detailAside"><p className="eyebrow">{property.location?.state}</p><h1>{property.title}</h1><strong className="detailPrice">NGN {Number(property.price).toLocaleString()}</strong><p>{property.location?.area ? `${property.location.area}, ` : ''}{property.location?.city}</p><dl><div><dt>Land area</dt><dd>{property.landArea?.value} {property.landArea?.unit}</dd></div><div><dt>Property type</dt><dd>Land</dd></div></dl>{property.description && <p>{property.description}</p>}<div className="detailActions"><button type="button" onClick={toggleSaved}>{saved ? 'Remove saved' : 'Save property'}</button><button type="button" className="reportButton" onClick={() => setReportOpen(value => !value)}>Report listing</button></div>{reportOpen && <form className="reportForm" onSubmit={submitReport}><label>Reason<select value={reportReason} onChange={event => setReportReason(event.target.value)}><option value="suspected_fraud">Suspected fraud</option><option value="misleading_information">Misleading information</option><option value="spam">Spam</option><option value="inappropriate_content">Inappropriate content</option><option value="other">Other</option></select></label><label>Details<textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} placeholder="Describe the concern..." /></label><button type="submit">Submit report</button></form>}<form onSubmit={sendEnquiry}><label>Ask the seller<textarea value={message} onChange={event => setMessage(event.target.value)} placeholder="Ask about access, documents or a viewing..." required /></label><button type="submit">Send enquiry</button></form>{notice && <p className="notice" role="status">{notice}</p>}</aside></div></main>
 }
 
@@ -333,25 +336,20 @@ function Consultants() {
   const [selected, setSelected] = useState(null)
   const [requestNotice, setRequestNotice] = useState('')
   const [requestValues, setRequestValues] = useState({ topic: '', message: '', preferredContactMethod: 'in_app' })
+  const [error, setError] = useState('')
   useEffect(() => {
-    api('/consultants').then(result => setConsultants(result.data)).catch(() => setConsultants([])).finally(() => setLoading(false))
+    api('/consultants').then(result => setConsultants(result.data)).catch(() => setError('Consultant profiles could not be loaded. Please try again later.')).finally(() => setLoading(false))
   }, [])
-  const samples = [
-    { _id: 'sample-1', headline: 'Property and land due-diligence consultant', biography: 'Helps buyers organize surveys, document requests and independent professional referrals.', expertise: ['Due diligence', 'Property searches'], serviceAreas: ['Lagos', 'Ogun'], yearsExperience: 8 },
-    { _id: 'sample-2', headline: 'Land development adviser', biography: 'Supports feasibility reviews and planning considerations for residential and mixed-use projects.', expertise: ['Development', 'Planning'], serviceAreas: ['Abuja', 'Nasarawa'], yearsExperience: 11 }
-  ]
-  const items = consultants.length ? consultants : samples
   const submitRequest = async event => {
     event.preventDefault()
     if (!user) { setRequestNotice('Sign in to request a consultation.'); return }
-    if (selected._id.startsWith('sample-')) { setRequestNotice('Sample profiles cannot receive requests.'); return }
     try {
       await api(`/consultants/${selected._id}/requests`, { method: 'POST', body: JSON.stringify(requestValues) })
       setRequestNotice('Consultation request submitted.')
       setRequestValues({ topic: '', message: '', preferredContactMethod: 'in_app' })
     } catch (error) { setRequestNotice(error.message) }
   }
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Professional network</p><h1>Find a consultant</h1><p>Profiles describe professional scope; they do not replace licensed legal or official checks.</p></div><SearchBar compact /><div className="consultantGrid">{loading ? <p className="notice">Loading consultants...</p> : items.map(profile => <article className="consultantCard" key={profile._id}><div className="avatar">{profile.user?.name?.[0] || 'LC'}</div><h2>{profile.headline}</h2><p>{profile.biography}</p><p><strong>Expertise:</strong> {profile.expertise?.join(', ')}</p><p><strong>Service areas:</strong> {profile.serviceAreas?.join(', ')}</p><span className="status">{profile.reviewStatus === 'reviewed' ? 'Profile review completed' : 'Profile status not yet reviewed'}</span><button type="button" onClick={() => { setSelected(profile); setRequestNotice('') }}>Request consultation</button></article>)}</div>{selected && <section className="consultationPanel"><h2>Request: {selected.headline}</h2><form onSubmit={submitRequest}><label>Topic<input value={requestValues.topic} onChange={event => setRequestValues({ ...requestValues, topic: event.target.value })} required /></label><label>Message<textarea value={requestValues.message} onChange={event => setRequestValues({ ...requestValues, message: event.target.value })} /></label><label>Preferred contact<select value={requestValues.preferredContactMethod} onChange={event => setRequestValues({ ...requestValues, preferredContactMethod: event.target.value })}><option value="in_app">In app</option><option value="email">Email</option><option value="phone">Phone</option></select></label><div className="formActions"><button type="submit">Send request</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Cancel</button></div></form>{requestNotice && <p className="notice" role="status">{requestNotice}</p>}</section>}</main>
+  return <main className="page"><div className="pageHeading"><p className="eyebrow">Professional directory</p><h1>Find a consultant</h1><p>Review each profile and confirm professional credentials directly before engaging a consultant.</p></div><div className="consultantGrid">{loading ? <p className="notice">Loading consultants...</p> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p></div> : consultants.length ? consultants.map(profile => <article className="consultantCard" key={profile._id}><div className="avatar">{profile.user?.name?.[0] || 'LC'}</div><h2>{profile.headline}</h2><p>{profile.biography}</p><p><strong>Expertise:</strong> {profile.expertise?.join(', ')}</p><p><strong>Service areas:</strong> {profile.serviceAreas?.join(', ')}</p><span className="status">{profile.reviewStatus === 'reviewed' ? 'Profile review completed' : 'Profile status not yet reviewed'}</span><button type="button" onClick={() => { setSelected(profile); setRequestNotice('') }}>Request consultation</button></article>) : <div className="emptyState"><h2>No consultant profiles yet</h2><p>Consultant profiles will appear here when professionals join the directory.</p></div>}</div>{selected && <section className="consultationPanel"><h2>Request: {selected.headline}</h2><form onSubmit={submitRequest}><label>Topic<input value={requestValues.topic} onChange={event => setRequestValues({ ...requestValues, topic: event.target.value })} required /></label><label>Message<textarea value={requestValues.message} onChange={event => setRequestValues({ ...requestValues, message: event.target.value })} /></label><label>Preferred contact<select value={requestValues.preferredContactMethod} onChange={event => setRequestValues({ ...requestValues, preferredContactMethod: event.target.value })}><option value="in_app">In app</option><option value="email">Email</option><option value="phone">Phone</option></select></label><div className="formActions"><button type="submit">Send request</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Cancel</button></div></form>{requestNotice && <p className="notice" role="status">{requestNotice}</p>}</section>}</main>
 }
 
 function Dashboard() {
