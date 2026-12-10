@@ -4,6 +4,7 @@ import './App.css'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '')
 const currentYear = new Date().getFullYear()
+const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
 const AuthContext = createContext(null)
 
 async function api(path, options = {}) {
@@ -24,6 +25,31 @@ function AuthProvider({ children }) {
   useEffect(() => {
     api('/auth/me').then(body => setUser(body.data)).catch(() => setUser(null)).finally(() => setLoading(false))
   }, [])
+  useEffect(() => {
+    if (!user) return undefined
+
+    let timeoutId
+    const signOutAfterInactivity = async () => {
+      setUser(null)
+      try {
+        await api('/auth/logout', { method: 'POST' })
+      } catch (error) {
+        console.error('Automatic sign-out could not clear the server session.', error)
+      }
+    }
+    const resetTimeout = () => {
+      window.clearTimeout(timeoutId)
+      timeoutId = window.setTimeout(signOutAfterInactivity, INACTIVITY_TIMEOUT_MS)
+    }
+    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'click']
+    activityEvents.forEach(eventName => window.addEventListener(eventName, resetTimeout, { passive: true }))
+    resetTimeout()
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      activityEvents.forEach(eventName => window.removeEventListener(eventName, resetTimeout))
+    }
+  }, [user])
   const login = async values => {
     const body = await api('/auth/login', { method: 'POST', body: JSON.stringify(values) })
     setUser(body.data)
