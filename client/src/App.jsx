@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate, use
 import './App.css'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '')
+const currentYear = new Date().getFullYear()
 const AuthContext = createContext(null)
 
 async function api(path, options = {}) {
@@ -60,7 +61,14 @@ function Header() {
 }
 
 function Footer() {
-  return <footer className="footer"><div><img className="footerLogo" src="/logo.png" alt="LandConnect" /><p>A place to find land listings and contact sellers in Nigeria.</p></div><div><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></div><p className="footerNote">Listing details are provided by sellers. Verify ownership, boundaries and documents independently before payment.</p></footer>
+  return <footer className="footer">
+    <div className="footerBrand"><img className="footerLogo" src="/logo.png" alt="LandConnect" /><p>A place to find land listings and contact sellers in Nigeria.</p></div>
+    <nav className="footerLinks" aria-label="Footer navigation"><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></nav>
+    <section className="footerContact" aria-labelledby="footer-contact-heading"><h2 id="footer-contact-heading">Contact</h2><p>Phone (placeholder): 08012345678</p></section>
+    <section className="footerSocial" aria-labelledby="footer-social-heading"><h2 id="footer-social-heading">Social accounts</h2><div className="socialNames"><span>Facebook</span><span>Instagram</span><span>TikTok</span><span>X</span></div><p>Profile links coming soon.</p></section>
+    <p className="footerCopyright">© {currentYear} LandConnect. All rights reserved.</p>
+    <p className="footerNote">Listing details are provided by sellers. Verify ownership, boundaries and documents independently before payment.</p>
+  </footer>
 }
 
 function PropertyCard({ property }) {
@@ -212,7 +220,7 @@ function AuthPage({ mode }) {
     try {
       if (mode === 'register') await register(values)
       else await login({ email: values.email, password: values.password })
-      window.location.href = '/dashboard'
+      window.location.href = mode === 'register' ? '/dashboard' : '/'
     } catch (requestError) { setError(requestError.message) }
   }
   return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>

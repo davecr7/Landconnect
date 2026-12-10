@@ -26,15 +26,19 @@
   background: #071d49;
   color: #fff;
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 24px;
   padding: 34px max(24px, calc((100vw - 1200px) / 2));
 }
-.footer p { color: #d9e5ff; }
+.footer p, .footerSocial span { color: #d9e5ff; }
+.footer h2 { margin: 0 0 4px; font-size: 15px; }
 .footerLogo { width: 240px; height: 84px; padding: 8px; border-radius: 4px; background: #fff; object-fit: contain; object-position: left center; display: block; margin-bottom: 10px; }
-.footer div:nth-child(2) { display: flex; gap: 20px; }
+.footerLinks, .footerContact, .footerSocial { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.footerLinks { padding-top: 4px; }
+.footerSocial .socialNames { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.footerContact p, .footerSocial p { margin: 0; }
 .footer a { color: #fff; text-decoration: none; }
-.footerNote { grid-column: 1 / -1; font-size: 12px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 15px; margin: 0; }
+.footerCopyright, .footerNote { grid-column: 1 / -1; font-size: 12px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 15px; margin: 0; }
 
 .heroSection {
   max-width: 1248px;
@@ -258,5 +262,5 @@
   .detailImage { height: 280px; }
   .adminLayout { grid-template-columns: 1fr; }
   .footer { grid-template-columns: 1fr; padding: 30px 16px; }
-  .footer div:nth-child(2) { flex-wrap: wrap; }
+  .footerLinks { flex-direction: row; flex-wrap: wrap; }
 }
