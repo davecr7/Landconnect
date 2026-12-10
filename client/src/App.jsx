@@ -44,7 +44,7 @@ function Header() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   return <header className="header">
-    <Link className="brand" to="/" aria-label="LandConnect home"><span className="brandMark">LC</span><span>LandConnect</span></Link>
+    <Link className="brand" to="/" aria-label="LandConnect home"><img className="brandLogo" src="/logo.png" alt="LandConnect" /></Link>
     <button className="menuButton" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>Menu</button>
     <nav className={open ? 'nav open' : 'nav'} aria-label="Primary navigation">
       <NavLink to="/explore" onClick={() => setOpen(false)}>Explore Lands</NavLink>
@@ -60,7 +60,7 @@ function Header() {
 }
 
 function Footer() {
-  return <footer className="footer"><div><strong>LandConnect</strong><p>A place to find land listings and contact sellers in Nigeria.</p></div><div><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></div><p className="footerNote">Listing details are provided by sellers. Verify ownership, boundaries and documents independently before payment.</p></footer>
+  return <footer className="footer"><div><img className="footerLogo" src="/logo.png" alt="LandConnect" /><p>A place to find land listings and contact sellers in Nigeria.</p></div><div><Link to="/explore">Explore</Link><Link to="/consultants">Consultants</Link><Link to="/community">Community</Link></div><p className="footerNote">Listing details are provided by sellers. Verify ownership, boundaries and documents independently before payment.</p></footer>
 }
 
 function PropertyCard({ property }) {
@@ -215,7 +215,7 @@ function AuthPage({ mode }) {
       window.location.href = '/dashboard'
     } catch (requestError) { setError(requestError.message) }
   }
-  return <main className="authPage"><section className="authPanel"><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
+  return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
     {mode === 'register' && <label>Full name<input value={values.name} onChange={e => setValues({ ...values, name: e.target.value })} required /></label>}
     <label>Email address<input type="email" value={values.email} onChange={e => setValues({ ...values, email: e.target.value })} required /></label>
     <label>Password<input type="password" minLength="8" value={values.password} onChange={e => setValues({ ...values, password: e.target.value })} required /></label>
@@ -365,7 +365,7 @@ function Dashboard() {
     }
   }, [user])
   if (!user) return <Navigate to="/login" replace />
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Account dashboard</p><h1>Welcome, {user.name}</h1></div><div className="dashboardStats"><article><span>My listings</span><strong>{listings.length}</strong></article><article><span>Saved properties</span><strong>{saved.length}</strong></article><article><span>Enquiries</span><strong>{enquiries.length}</strong></article></div><section className="dashboardSection"><div className="sectionHeading"><h2>My listings</h2><Link className="secondaryButton" to="/sell">Create listing</Link></div>{listings.length ? <div className="propertyGrid">{listings.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>Create your first draft and submit it for review.</p></div>}</section><section className="dashboardSection"><h2>Saved properties</h2>{saved.length ? <div className="propertyGrid">{saved.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No saved properties</h3><p>Save listings while exploring opportunities.</p></div>}</section><section className="dashboardSection"><h2>Enquiries</h2>{enquiries.length ? enquiries.map(enquiry => <article className="reportRow" key={enquiry._id}><div><strong>{enquiry.property?.title || 'Property enquiry'}</strong><p>{enquiry.message}</p></div><span className="status">{enquiry.status}</span></article>) : <div className="emptyState"><h3>No enquiries yet</h3><p>Messages between buyers and sellers will appear here.</p></div>}</section></main>
+  return <main className="page"><div className="pageHeading dashboardHeading"><img className="dashboardLogo" src="/logo.png" alt="" /><div><p className="eyebrow">Account dashboard</p><h1>Welcome, {user.name}</h1></div></div><div className="dashboardStats"><article><span>My listings</span><strong>{listings.length}</strong></article><article><span>Saved properties</span><strong>{saved.length}</strong></article><article><span>Enquiries</span><strong>{enquiries.length}</strong></article></div><section className="dashboardSection"><div className="sectionHeading"><h2>My listings</h2><Link className="secondaryButton" to="/sell">Create listing</Link></div>{listings.length ? <div className="propertyGrid">{listings.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>Create your first draft and submit it for review.</p></div>}</section><section className="dashboardSection"><h2>Saved properties</h2>{saved.length ? <div className="propertyGrid">{saved.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No saved properties</h3><p>Save listings while exploring opportunities.</p></div>}</section><section className="dashboardSection"><h2>Enquiries</h2>{enquiries.length ? enquiries.map(enquiry => <article className="reportRow" key={enquiry._id}><div><strong>{enquiry.property?.title || 'Property enquiry'}</strong><p>{enquiry.message}</p></div><span className="status">{enquiry.status}</span></article>) : <div className="emptyState"><h3>No enquiries yet</h3><p>Messages between buyers and sellers will appear here.</p></div>}</section></main>
 }
 
 function Admin() {

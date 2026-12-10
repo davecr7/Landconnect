@@ -5,8 +5,8 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --green: #315a43;
-  --green-dark: #244734;
+  --green: #1457d9;
+  --green-dark: #0b2b66;
   --cream: #efede5;
   --border: #deddd5;
   --muted: #6a6e68;
@@ -20,4 +20,4 @@ button, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
 img { max-width: 100%; }
-:focus-visible { outline: 3px solid #a47737; outline-offset: 3px; }
+:focus-visible { outline: 3px solid #1457d9; outline-offset: 3px; }

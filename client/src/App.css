@@ -13,8 +13,8 @@
   top: 0;
   z-index: 20;
 }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 19px; font-weight: 750; letter-spacing: -.3px; }
-.brandMark { width: 34px; height: 34px; border-radius: 4px; display: grid; place-items: center; background: var(--green); color: #fff; font-size: 12px; }
+.brand { display: flex; align-items: center; text-decoration: none; }
+.brandLogo { width: 230px; height: 58px; object-fit: contain; display: block; }
 .nav { display: flex; align-items: center; gap: 24px; }
 .nav a { text-decoration: none; color: #424a43; font-size: 14px; }
 .nav a:hover, .nav a.active { color: var(--green); }
@@ -23,14 +23,15 @@
 .menuButton { display: none; }
 
 .footer {
-  background: #293d31;
+  background: #071d49;
   color: #fff;
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 24px;
   padding: 34px max(24px, calc((100vw - 1200px) / 2));
 }
-.footer p { color: #d3dbd4; }
+.footer p { color: #d9e5ff; }
+.footerLogo { width: 240px; height: 84px; padding: 8px; border-radius: 4px; background: #fff; object-fit: contain; object-position: left center; display: block; margin-bottom: 10px; }
 .footer div:nth-child(2) { display: flex; gap: 20px; }
 .footer a { color: #fff; text-decoration: none; }
 .footerNote { grid-column: 1 / -1; font-size: 12px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 15px; margin: 0; }
@@ -107,11 +108,11 @@
 .imagePlaceholder { background: #eeede7; color: #777a72; display: grid; place-items: center; font-size: 13px; }
 .propertyBody { padding: 15px 16px 16px; }
 .statusRow { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
-.status { display: inline-flex; width: max-content; background: #edf1ec; color: #385742; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+.status { display: inline-flex; width: max-content; background: #edf3ff; color: #1457d9; padding: 4px 8px; font-size: 11px; font-weight: 700; }
 .propertyBody h3 { margin: 12px 0 5px; font-size: 17px; line-height: 1.35; }
 .location { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
 .propertyMeta { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
-.propertyMeta strong { color: #344d3a; font-size: 15px; }
+.propertyMeta strong { color: #0b2b66; font-size: 15px; }
 .propertyMeta span { color: var(--muted); font-size: 12px; }
 
 .splitSection { display: grid; grid-template-columns: 1fr 1fr; gap: 54px; background: #efeee8; margin-bottom: 54px; }
@@ -144,7 +145,7 @@
 .detailImage { width: 100%; height: 510px; object-fit: cover; }
 .detailAside { background: #fff; border: 1px solid var(--border); padding: 22px; height: max-content; }
 .detailAside h1 { font-size: 32px; margin: 8px 0; }
-.detailPrice { display: block; color: #344d3a; font-size: 23px; margin-bottom: 6px; }
+.detailPrice { display: block; color: #0b2b66; font-size: 23px; margin-bottom: 6px; }
 .detailAside dl div { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding: 10px 0; }
 .detailAside dt { color: var(--muted); }
 .detailAside dd { margin: 0; font-weight: 700; }
@@ -157,6 +158,7 @@
 .authPage { min-height: 700px; display: grid; place-items: center; background: var(--page); }
 .authPanel { width: min(440px, calc(100% - 32px)); background: #fff; border: 1px solid var(--border); padding: 32px; }
 .authPanel h1 { font-size: 36px; margin: 8px 0 22px; }
+.authLogo { width: 270px; max-width: 100%; height: 85px; object-fit: contain; object-position: left center; display: block; margin-bottom: 18px; }
 .authPanel form { display: grid; gap: 15px; }
 .authPanel fieldset { border: 0; padding: 0; display: flex; gap: 12px; }
 .authPanel legend { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
@@ -183,11 +185,13 @@
 .topicPanel button { border: 0; background: transparent; color: var(--green); font-weight: 700; cursor: pointer; }
 .consultantGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
 .consultantCard { background: #fff; border: 1px solid var(--border); padding: 20px; }
-.avatar { width: 44px; height: 44px; border-radius: 50%; background: #e9eee8; color: var(--green); display: grid; place-items: center; font-weight: 700; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: #edf3ff; color: var(--green); display: grid; place-items: center; font-weight: 700; }
 .consultantCard h2 { font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 500; }
 .consultantCard p { color: var(--muted); line-height: 1.6; }
 .consultantCard button { margin-top: 12px; }
 .dashboardStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 30px; }
+.dashboardHeading { display: flex; align-items: center; gap: 18px; }
+.dashboardLogo { width: 250px; height: 88px; object-fit: contain; object-position: left center; }
 .dashboardStats article { background: #fff; border: 1px solid var(--border); padding: 18px; display: grid; gap: 8px; }
 .dashboardStats span { color: var(--muted); }
 .dashboardStats strong { font-size: 26px; color: var(--green); }
@@ -230,7 +234,11 @@
 }
 @media (max-width: 600px) {
   .header { padding-left: 16px; padding-right: 16px; }
-  .brand { font-size: 17px; }
+  .brandLogo { width: 185px; height: 52px; }
+  .footerLogo { width: 210px; height: 76px; }
+  .authLogo { width: 220px; height: 70px; }
+  .dashboardHeading { align-items: flex-start; }
+  .dashboardLogo { width: 180px; height: 64px; }
   .nav.open { grid-template-columns: 1fr; }
   .heroSection { padding: 30px 16px 38px; gap: 20px; }
   .heroCopy h1 { font-size: 40px; }
