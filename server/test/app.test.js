@@ -78,6 +78,11 @@ test('listing moderation endpoints require authentication', async () => {
   assert.equal(reviewResponse.status, 401)
 })
 
+test('image uploads require authentication', async () => {
+  const response = await request('/api/v1/uploads/images', { method: 'POST' })
+  assert.equal(response.status, 401)
+})
+
 test('current-user endpoint returns a null user when logged out', async () => {
   const server = createApp().listen(0)
   await new Promise(resolve => server.once('listening', resolve))

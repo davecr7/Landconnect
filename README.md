@@ -28,7 +28,14 @@ SESSION_SECRET=<at least 32 random characters>
 GOOGLE_CLIENT_ID=<Google OAuth client ID>
 GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
 GOOGLE_CALLBACK_URL=http://localhost:5000/api/v1/auth/google/callback
+CLOUDINARY_CLOUD_NAME=<Cloudinary cloud name>
+CLOUDINARY_API_KEY=<Cloudinary API key>
+CLOUDINARY_API_SECRET=<Cloudinary API secret>
 ```
+
+Listing image uploads use Cloudinary. Configure the three `CLOUDINARY_` values
+in the server environment; keep the API secret server-side. The upload endpoint
+accepts up to 12 JPEG, PNG, or WebP images, up to 5 MB each.
 
 In production, set `NODE_ENV=production`, `MONGODB_URI`, `SESSION_SECRET`
 (at least 32 characters), and `CLIENT_ORIGIN` in the hosting provider's

@@ -8,10 +8,11 @@ const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
 const AuthContext = createContext(null)
 
 async function api(path, options = {}) {
+  const isFormData = options.body instanceof FormData
   const response = await fetch(`${API}${path}`, {
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options
+    ...options,
+    headers: { ...(isFormData ? {} : { 'Content-Type': 'application/json' }), ...options.headers }
   })
   if (response.status === 204) return null
   const body = await response.json()
@@ -261,17 +262,45 @@ function AuthPage({ mode }) {
 function SellLand() {
   const { user } = useAuth()
   const [notice, setNotice] = useState('')
+  const [selectedImages, setSelectedImages] = useState([])
+  const [submitting, setSubmitting] = useState(false)
+  const selectImages = event => {
+    const files = Array.from(event.currentTarget.files || [])
+    event.currentTarget.value = ''
+    if (files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      setNotice('Choose JPEG, PNG, or WebP images.')
+      return
+    }
+    if (files.some(file => file.size > 5 * 1024 * 1024)) {
+      setNotice('Each image must be 5 MB or smaller.')
+      return
+    }
+    if (selectedImages.length + files.length > 12) {
+      setNotice('You can add up to 12 images per listing.')
+      return
+    }
+    setNotice('')
+    setSelectedImages(current => [...current, ...files])
+  }
   const submit = async event => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const action = event.nativeEvent.submitter?.value || 'draft'
-    const body = {
-      title: form.get('title'), description: form.get('description'), price: Number(form.get('price')),
-      location: { country: 'Nigeria', state: form.get('state'), city: form.get('city'), area: form.get('area') },
-      landArea: { value: Number(form.get('areaValue')), unit: form.get('unit') },
-      images: []
-    }
+    setSubmitting(true)
     try {
+      let images = []
+      if (selectedImages.length) {
+        const uploadBody = new FormData()
+        selectedImages.forEach(file => uploadBody.append('images', file))
+        const uploadResult = await api('/uploads/images', { method: 'POST', body: uploadBody })
+        images = uploadResult.data.map((image, position) => ({ ...image, position }))
+      }
+      const body = {
+        title: form.get('title'), description: form.get('description'), price: Number(form.get('price')),
+        location: { country: 'Nigeria', state: form.get('state'), city: form.get('city'), area: form.get('area') },
+        landArea: { value: Number(form.get('areaValue')), unit: form.get('unit') },
+        images
+      }
       const created = await api('/properties', { method: 'POST', body: JSON.stringify(body) })
       if (action === 'submit') {
         await api(`/properties/${created.data._id}/submit`, { method: 'POST' })
@@ -279,14 +308,17 @@ function SellLand() {
       } else {
         setNotice('Draft saved. Submit it for review from your dashboard.')
       }
+      setSelectedImages([])
     } catch (error) { setNotice(error.message) }
+    finally { setSubmitting(false) }
   }
   if (!user) return <Navigate to="/login" replace />
   return <main className="page"><div className="pageHeading"><p className="eyebrow">Sell land</p><h1>Create a listing</h1><p>Use clear facts and avoid misleading ownership or title claims.</p></div><form className="listingForm" onSubmit={submit}>
     <fieldset><legend>Property details</legend><label>Listing title<input name="title" minLength="5" required placeholder="e.g. 600sqm residential plot in Lekki" /></label><label>Description<textarea name="description" minLength="20" required placeholder="Describe access, location context and available information" /></label><label>Asking price (NGN)<input name="price" type="number" min="0" required /></label></fieldset>
     <fieldset><legend>Location</legend><div className="formGrid"><label>State<input name="state" required /></label><label>City / area<input name="city" required /></label><label>Neighbourhood<input name="area" /></label></div></fieldset>
     <fieldset><legend>Land size</legend><div className="formGrid"><label>Area<input name="areaValue" type="number" min="0.01" step="0.01" required /></label><label>Unit<select name="unit"><option value="sqm">Square metres</option><option value="acre">Acres</option><option value="hectare">Hectares</option><option value="plot">Plots</option></select></label></div></fieldset>
-    <div className="trustNotice"><strong>Draft and review</strong><p>Information will be marked as seller-provided until a listing review is explicitly completed.</p></div>{notice && <p className="notice" role="status">{notice}</p>}<div className="formActions"><button type="submit" name="action" value="draft">Save draft</button><button type="submit" name="action" value="submit" className="secondaryButton">Submit for review</button></div>
+    <fieldset><legend>Listing images</legend><label>Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={selectImages} /></label><p className="mutedText">Choose up to 12 JPEG, PNG, or WebP images. Maximum 5 MB per image.</p>{selectedImages.length > 0 && <ul className="selectedImages">{selectedImages.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}><span>{file.name} ({Math.ceil(file.size / 1024)} KB)</span><button type="button" className="linkButton" onClick={() => setSelectedImages(current => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button></li>)}</ul>}</fieldset>
+    <div className="trustNotice"><strong>Draft and review</strong><p>Information will be marked as seller-provided until a listing review is explicitly completed.</p></div>{notice && <p className="notice" role="status">{notice}</p>}<div className="formActions"><button type="submit" name="action" value="draft" disabled={submitting}>{submitting ? 'Saving...' : 'Save draft'}</button><button type="submit" name="action" value="submit" className="secondaryButton" disabled={submitting}>{submitting ? 'Uploading...' : 'Submit for review'}</button></div>
   </form></main>
 }
 
