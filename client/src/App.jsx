@@ -377,14 +377,97 @@ function Dashboard() {
 }
 
 function Admin() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const [reports, setReports] = useState([])
+  const [listings, setListings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [reviewingId, setReviewingId] = useState(null)
+  const [reviewNotes, setReviewNotes] = useState({})
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const canModerate = user?.roles?.some(role => ['admin', 'moderator'].includes(role)) || false
+
   useEffect(() => {
-    if (user?.roles?.includes('admin') || user?.roles?.includes('moderator')) api('/admin/reports').then(result => setReports(result.data)).catch(() => setReports([]))
-  }, [user])
+    if (!canModerate) return
+
+    let cancelled = false
+    Promise.all([api('/admin/reports'), api('/admin/properties/pending')])
+      .then(([reportResult, listingResult]) => {
+        if (cancelled) return
+        setReports(reportResult.data)
+        setListings(listingResult.data)
+      })
+      .catch(requestError => {
+        if (!cancelled) setError(requestError.message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => { cancelled = true }
+  }, [canModerate])
+
+  const reviewListing = async (listingId, moderationStatus) => {
+    const reviewNote = reviewNotes[listingId]?.trim()
+    if (moderationStatus === 'rejected' && !reviewNote) {
+      setError('Add a review note before rejecting this listing.')
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setReviewingId(listingId)
+    try {
+      await api(`/admin/properties/${listingId}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ moderationStatus, reviewNote })
+      })
+      setListings(current => current.filter(listing => listing._id !== listingId))
+      setNotice(moderationStatus === 'published' ? 'Listing approved and published.' : 'Listing rejected.')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
+  if (authLoading) return <main className="page"><p className="notice">Checking your account...</p></main>
   if (!user) return <Navigate to="/login" replace />
-  if (!user.roles?.some(role => ['admin','moderator'].includes(role))) return <main className="page"><div className="emptyState"><h1>Access restricted</h1><p>You do not have moderator permissions.</p></div></main>
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Administration</p><h1>Moderation dashboard</h1></div><div className="adminLayout\"><aside><button type="button">Reports</button><button type="button">Listing reviews</button><button type="button">Account actions</button><button type="button">Audit history</button></aside><section><h2>Open reports</h2>{reports.length ? reports.map(report => <article className="reportRow" key={report._id}><div><strong>{report.reason.replaceAll('_',' ')}</strong><p>{report.details || 'No additional details'}</p></div><span>{report.status}</span></article>) : <div className="emptyState"><h3>No reports in the queue</h3></div>}</section></div></main>
+  if (!canModerate) return <main className="page"><div className="emptyState"><h1>Access restricted</h1><p>You do not have moderator permissions.</p></div></main>
+  return <main className="page">
+    <div className="pageHeading"><p className="eyebrow">Administration</p><h1>Moderation dashboard</h1><p>Review submitted listings before they appear publicly.</p></div>
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    <section className="dashboardSection">
+      <h2>Pending listing reviews ({listings.length})</h2>
+      {loading ? <p className="notice">Loading listing reviews...</p> : listings.length ? <div className="adminQueue">
+        {listings.map(listing => {
+          const location = [listing.location?.area, listing.location?.city, listing.location?.state].filter(Boolean).join(', ')
+          return <article className={listing.images?.[0]?.url ? 'adminListing hasImage' : 'adminListing'} key={listing._id}>
+            {listing.images?.[0]?.url && <img className="adminListingImage" src={listing.images[0].url} alt={listing.title} />}
+            <div className="adminListingBody">
+              <h3>{listing.title}</h3>
+              <p>{location}</p>
+              <p><strong>Price:</strong> NGN {Number(listing.price).toLocaleString()}</p>
+              <p><strong>Seller:</strong> {listing.owner?.name || 'Unknown'}{listing.owner?.email && <> ({listing.owner.email})</>}</p>
+              <p><strong>Submitted:</strong> {new Date(listing.createdAt).toLocaleString()}</p>
+              <p>{listing.description}</p>
+              <Link to={'/listings/' + listing._id}>View listing details</Link>
+              <label className="reviewNote">Review note<textarea maxLength="2000" value={reviewNotes[listing._id] || ''} onChange={event => setReviewNotes(current => ({ ...current, [listing._id]: event.target.value }))} placeholder="Required when rejecting" /></label>
+              <div className="formActions">
+                <button type="button" disabled={reviewingId !== null} onClick={() => reviewListing(listing._id, 'published')}>{reviewingId === listing._id ? 'Saving...' : 'Approve and publish'}</button>
+                <button type="button" className="secondaryButton" disabled={reviewingId !== null} onClick={() => reviewListing(listing._id, 'rejected')}>Reject</button>
+              </div>
+            </div>
+          </article>
+        })}
+      </div> : <div className="emptyState"><h3>No listings awaiting review</h3></div>}
+    </section>
+    <section className="dashboardSection">
+      <h2>Reports</h2>
+      {loading ? <p className="notice">Loading reports...</p> : reports.length ? reports.map(report => <article className="reportRow" key={report._id}><div><strong>{report.reason.replaceAll('_',' ')}</strong><p>{report.details || 'No additional details'}</p></div><span>{report.status}</span></article>) : <div className="emptyState"><h3>No reports in the queue</h3></div>}
+    </section>
+  </main>
 }
 
 function AppLayout() {

@@ -18,6 +18,7 @@ const publicUser = user => ({
   bio: user.bio,
   location: user.location,
   capabilities: user.capabilities,
+  roles: user.roles,
   accountStatus: user.accountStatus,
   createdAt: user.createdAt
 })

@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp } from '../src/app.js'
 
-async function request(path) {
+async function request(path, options = {}) {
   const server = createApp().listen(0)
   await new Promise(resolve => server.once('listening', resolve))
   const address = server.address()
   try {
-    return await fetch(`http://127.0.0.1:${address.port}${path}`, { redirect: 'manual' })
+    return await fetch(`http://127.0.0.1:${address.port}${path}`, { redirect: 'manual', ...options })
   } finally {
     await new Promise(resolve => server.close(resolve))
   }
@@ -64,6 +64,18 @@ test('unknown API routes return the standard not-found envelope', async () => {
   assert.equal(body.success, false)
   assert.equal(body.error.code, 'NOT_FOUND')
   await new Promise(resolve => server.close(resolve))
+})
+
+test('listing moderation endpoints require authentication', async () => {
+  const queueResponse = await request('/api/v1/admin/properties/pending')
+  assert.equal(queueResponse.status, 401)
+
+  const reviewResponse = await request('/api/v1/admin/properties/507f1f77bcf86cd799439011/review', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ moderationStatus: 'published' })
+  })
+  assert.equal(reviewResponse.status, 401)
 })
 
 test('current-user endpoint returns a null user when logged out', async () => {

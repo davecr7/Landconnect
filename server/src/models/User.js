@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema({
   bio: { type: String, maxlength: 500, default: '' },
   location: { state: String, city: String },
   capabilities: [{ type: String, enum: ['buyer', 'seller', 'consultant'] }],
-  roles: [{ type: String, enum: ['user', 'moderator', 'admin'], default: ['user'] }],
+  roles: { type: [String], enum: ['user', 'moderator', 'admin'], default: ['user'] },
   accountStatus: { type: String, enum: ['active', 'suspended', 'deactivated'], default: 'active' }
 }, { timestamps: true })
 

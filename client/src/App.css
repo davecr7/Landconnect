@@ -200,10 +200,16 @@
 .dashboardStats span { color: var(--muted); }
 .dashboardStats strong { font-size: 26px; color: var(--green); }
 .dashboardSection { margin-top: 34px; }
-.adminLayout { display: grid; grid-template-columns: 220px 1fr; gap: 20px; }
-.adminLayout aside { background: #fff; border: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; }
-.adminLayout aside button { border: 0; background: transparent; text-align: left; padding: 12px; }
-.adminLayout aside button:first-child { background: #edf1ec; color: var(--green); }
+.adminQueue { display: grid; gap: 16px; }
+.adminListing { background: #fff; border: 1px solid var(--border); padding: 18px; display: grid; gap: 18px; }
+.adminListing.hasImage { grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); }
+.adminListingImage { width: 100%; height: 190px; object-fit: cover; }
+.adminListingBody { min-width: 0; display: grid; align-content: start; gap: 10px; }
+.adminListingBody h3, .adminListingBody p { margin: 0; }
+.adminListingBody h3 { font-size: 20px; }
+.adminListingBody > a { color: var(--green); font-weight: 700; }
+.reviewNote { display: grid; gap: 7px; font-size: 13px; font-weight: 700; }
+.reviewNote textarea { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--border); border-radius: 3px; padding: 10px; font: inherit; }
 .reportRow { background: #fff; border: 1px solid var(--border); padding: 15px; display: flex; justify-content: space-between; margin-bottom: 10px; }
 .reportRow p { color: var(--muted); }
 .detailActions, .formActions { display: flex; gap: 10px; margin-top: 14px; }
@@ -260,7 +266,7 @@
   .splitSection { padding: 28px 20px; }
   .formGrid { grid-template-columns: 1fr; }
   .detailImage { height: 280px; }
-  .adminLayout { grid-template-columns: 1fr; }
+  .adminListing.hasImage { grid-template-columns: 1fr; }
   .footer { grid-template-columns: 1fr; padding: 30px 16px; }
   .footerLinks { flex-direction: row; flex-wrap: wrap; }
 }

@@ -32,6 +32,15 @@ reportRouter.get('/admin/reports', requireAuth, requireRole('moderator', 'admin'
   } catch (error) { next(error) }
 })
 
+reportRouter.get('/admin/properties/pending', requireAuth, requireRole('moderator', 'admin'), async (_req, res, next) => {
+  try {
+    const items = await Property.find({ moderationStatus: 'pending_review' })
+      .populate('owner', 'name email')
+      .sort({ createdAt: 1 })
+    res.json({ success: true, data: items, meta: { total: items.length } })
+  } catch (error) { next(error) }
+})
+
 reportRouter.patch('/admin/reports/:id', requireAuth, requireRole('moderator', 'admin'), async (req, res, next) => {
   try {
     const body = z.object({ status: z.enum(['open', 'reviewing', 'actioned', 'dismissed']), resolutionNote: z.string().trim().max(2000).optional() }).parse(req.body)
