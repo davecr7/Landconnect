@@ -164,7 +164,7 @@ function Home() {
   return <>
     <section className="heroSection">
       <div className="heroCopy"><p className="eyebrow">LandConnect · Nigeria</p><h1>Find land. Check the details.</h1><p>Browse land listings by location, compare the information sellers provide and contact them directly. Verify ownership and documents independently before you commit.</p><SearchBar /><Link className="heroBrowseLink" to="/explore">Browse all listings</Link></div>
-      <div className="heroVisual"><div className="heroImage" role="img" aria-label="Open green farmland"></div><div className="trustCard"><strong>Do your checks</strong><p>Confirm the seller's identity, title and boundaries with an independent professional.</p></div></div>
+      <div className="heroVisual"><div className="heroImage" role="img" aria-label="Land development entrance under construction"></div><div className="trustCard"><strong>Do your checks</strong><p>Confirm the seller's identity, title and boundaries with an independent professional.</p></div></div>
     </section>
     <section className="section"><div className="sectionHeading"><div><p className="eyebrow">From sellers</p><h2>Recent listings</h2></div><Link className="textLink" to="/explore">View all listings</Link></div>{loading ? <div className="loadingGrid">{[1, 2, 3].map(item => <div className="skeleton" key={item}></div>)}</div> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p><Link className="secondaryButton" to="/explore">Open listings</Link></div> : properties.length ? <div className="propertyGrid">{properties.slice(0, 3).map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>New seller listings will appear here once they are published.</p><Link className="secondaryButton" to="/explore">Browse listings</Link></div>}</section>
     <section className="section splitSection"><div><p className="eyebrow">Before you buy</p><h2>Take time to verify the details.</h2><p>Ask for the relevant documents, confirm the seller's authority to sell, and get independent advice on title and boundaries.</p><Link className="secondaryButton" to="/consultants">Find a consultant</Link></div><div className="insightList"><article><span>01</span><h3>Review the documents with a qualified professional.</h3></article><article><span>02</span><h3>Visit the site and confirm its boundaries and access.</h3></article></div></section>
@@ -185,6 +185,8 @@ function Explore() {
   const properties = loading ? [] : result.properties
   const error = loading ? '' : result.error
   const sort = params.get('sort') || 'newest'
+  const hasSearchCriteria = ['keyword', 'state', 'city', 'minPrice', 'maxPrice', 'minArea', 'maxArea']
+    .some(parameter => params.has(parameter))
   const navigate = useNavigate()
   const setSort = value => {
     const next = new URLSearchParams(params)
@@ -192,7 +194,25 @@ function Explore() {
     navigate(`/explore?${next}`)
   }
   const clearFilters = () => navigate('/explore')
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Land listings</p><h1>Explore lands</h1><p>Search available listings and contact sellers for more information.</p></div><SearchBar compact /><div className="filters"><button type="button" className={sort === 'newest' ? 'filterActive' : ''} onClick={() => setSort('newest')}>Newest</button><button type="button" className={sort === 'price_asc' ? 'filterActive' : ''} onClick={() => setSort('price_asc')}>Lowest price</button><button type="button" className={sort === 'price_desc' ? 'filterActive' : ''} onClick={() => setSort('price_desc')}>Highest price</button>{params.size > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}</div>{loading ? <div className="loadingGrid">{[1,2,3].map(i => <div className="skeleton" key={i}></div>)}</div> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p><button type="button" className="secondaryButton" onClick={() => setRetry(value => value + 1)}>Try again</button></div> : properties.length ? <div className="propertyGrid">{properties.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h2>No matching lands yet</h2><p>Try a different location or clear your filters.</p><button type="button" className="secondaryButton" onClick={clearFilters}>Clear filters</button></div>}</main>
+  return <main className="page">
+    <div className="pageHeading"><p className="eyebrow">Land listings</p><h1>Explore lands</h1><p>Search available listings and contact sellers for more information.</p></div>
+    <SearchBar compact />
+    <div className="filters">
+      <button type="button" className={sort === 'newest' ? 'filterActive' : ''} onClick={() => setSort('newest')}>Newest</button>
+      <button type="button" className={sort === 'price_asc' ? 'filterActive' : ''} onClick={() => setSort('price_asc')}>Lowest price</button>
+      <button type="button" className={sort === 'price_desc' ? 'filterActive' : ''} onClick={() => setSort('price_desc')}>Highest price</button>
+      {params.size > 0 && <button type="button" onClick={clearFilters}>Clear filters</button>}
+    </div>
+    {loading
+      ? <div className="loadingGrid">{[1, 2, 3].map(item => <div className="skeleton" key={item}></div>)}</div>
+      : error
+        ? <div className="emptyState"><p className="error" role="alert">{error}</p><button type="button" className="secondaryButton" onClick={() => setRetry(value => value + 1)}>Try again</button></div>
+        : properties.length
+          ? <div className="propertyGrid">{properties.map(property => <PropertyCard property={property} key={property._id} />)}</div>
+          : hasSearchCriteria
+            ? <div className="emptyState"><h2>No matching lands yet</h2><p>Try a different location or clear your search filters.</p><button type="button" className="secondaryButton" onClick={clearFilters}>Clear filters</button></div>
+            : <div className="emptyState"><h2>No published listings yet</h2><p>Land listings will appear here after sellers submit them and they are approved for publication.</p><Link className="secondaryButton" to="/sell">Create a listing</Link></div>}
+  </main>
 }
 
 function ListingDetail() {
