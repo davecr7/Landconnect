@@ -36,6 +36,10 @@ CLOUDINARY_API_SECRET=<Cloudinary API secret>
 Listing image uploads use Cloudinary. Configure the three `CLOUDINARY_` values
 in the server environment; keep the API secret server-side. The upload endpoint
 accepts up to 12 JPEG, PNG, or WebP images, up to 5 MB each.
+Land-document submissions use the same Cloudinary credentials and are stored
+as authenticated private files. Sellers and moderators receive access only
+through the authenticated application; private document URLs are not returned
+by public listing endpoints.
 
 In production, set `NODE_ENV=production`, `MONGODB_URI`, `SESSION_SECRET`
 (at least 32 characters), and `CLIENT_ORIGIN` in the hosting provider's
@@ -77,12 +81,28 @@ to `https://<your-render-api>.onrender.com/api/v1/auth/google/callback`
 and register that exact URI with Google. The first origin in
 `CLIENT_ORIGIN` is where OAuth redirects back to the frontend.
 
+## Consultant directory
+
+Sign in and open **Consultants** to create or update a consultant profile.
+Profiles are reviewed by a moderator/admin before they appear publicly; updates
+to a listed profile return it to review. Moderators can review submissions at
+`/admin`.
+
 ## Tests and build
 
 ```bash
 npm run test
 npm run build
 ```
+
+## Product specification pack
+
+The supplied project pack is available in [`docs/project-pack/`](./docs/project-pack/).
+It contains the product context, feature specification, proposed API and database
+contracts, security and deployment guidance, development roadmap, and Copilot
+implementation prompt. These are planning references; the current application
+code and this README remain the source of truth for implemented behavior and
+configuration.
 
 ## Trust boundary
 

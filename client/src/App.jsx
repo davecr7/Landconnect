@@ -1,11 +1,23 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './App.css'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '')
 const currentYear = new Date().getFullYear()
 const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
 const AuthContext = createContext(null)
+const verificationLabels = {
+  not_submitted: 'Documents not submitted',
+  pending: 'Documents submitted',
+  under_review: 'Under review',
+  more_information_required: 'More information requested',
+  verified: 'Platform review marked complete',
+  rejected: 'Platform review declined'
+}
+
+function VerificationStatus({ status }) {
+  return <span className="verificationStatus">{verificationLabels[status] || verificationLabels.not_submitted}</span>
+}
 
 async function api(path, options = {}) {
   const isFormData = options.body instanceof FormData
@@ -111,6 +123,7 @@ function PropertyCard({ property }) {
       {image ? <img src={image} alt={`${property.title}${place ? ` in ${place}` : ''}`} /> : <div className="imagePlaceholder">No photo provided</div>}
       <div className="propertyBody">
         <div className="statusRow"><span className="status">{listingStatus}</span><span>{property.location?.state}</span></div>
+        <VerificationStatus status={property.verificationStatus} />
         <h3>{property.title}</h3>
         <p className="location">{place || 'Location not provided'}</p>
         <div className="propertyMeta"><strong>{property.currency || 'NGN'} {Number(property.price).toLocaleString()}</strong><span>{property.landArea?.value} {property.landArea?.unit}</span></div>
@@ -223,11 +236,12 @@ function ListingDetail() {
     } catch (error) { setNotice(error.message) }
   }
   if (!property) return <main className="page"><div className="emptyState"><h1>{loadResult.id === id && loadResult.error ? 'Listing unavailable' : 'Loading listing...'}</h1><p>{loadResult.id === id ? loadResult.error : 'Please wait while we load the listing.'}</p></div></main>
-  return <main className="page detailPage"><Link className="backLink" to="/explore">Back to results</Link><div className="detailGrid"><div>{property.images?.[0]?.url ? <img className="detailImage" src={property.images[0].url} alt="" /> : <div className="detailImage imagePlaceholder">Property image</div>}<div className="trustNotice"><strong>Seller-provided information</strong><p>This listing has not been represented as a legal guarantee of ownership or title. Confirm identity, title, boundaries and other due diligence independently before payment or an agreement.</p></div></div><aside className="detailAside"><p className="eyebrow">{property.location?.state}</p><h1>{property.title}</h1><strong className="detailPrice">NGN {Number(property.price).toLocaleString()}</strong><p>{property.location?.area ? `${property.location.area}, ` : ''}{property.location?.city}</p><dl><div><dt>Land area</dt><dd>{property.landArea?.value} {property.landArea?.unit}</dd></div><div><dt>Property type</dt><dd>Land</dd></div></dl>{property.description && <p>{property.description}</p>}<div className="detailActions"><button type="button" onClick={toggleSaved}>{saved ? 'Remove saved' : 'Save property'}</button><button type="button" className="reportButton" onClick={() => setReportOpen(value => !value)}>Report listing</button></div>{reportOpen && <form className="reportForm" onSubmit={submitReport}><label>Reason<select value={reportReason} onChange={event => setReportReason(event.target.value)}><option value="suspected_fraud">Suspected fraud</option><option value="misleading_information">Misleading information</option><option value="spam">Spam</option><option value="inappropriate_content">Inappropriate content</option><option value="other">Other</option></select></label><label>Details<textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} placeholder="Describe the concern..." /></label><button type="submit">Submit report</button></form>}<form onSubmit={sendEnquiry}><label>Ask the seller<textarea value={message} onChange={event => setMessage(event.target.value)} placeholder="Ask about access, documents or a viewing..." required /></label><button type="submit">Send enquiry</button></form>{notice && <p className="notice" role="status">{notice}</p>}</aside></div></main>
+  return <main className="page detailPage"><Link className="backLink" to="/explore">Back to results</Link><div className="detailGrid"><div>{property.images?.[0]?.url ? <img className="detailImage" src={property.images[0].url} alt="" /> : <div className="detailImage imagePlaceholder">Property image</div>}<div className="trustNotice"><strong>Document review status</strong><p><VerificationStatus status={property.verificationStatus} /></p><p>Platform review records a document review decision only; it does not confirm authenticity, ownership, title or government approval. Verify all details independently with a qualified professional.</p></div><div className="trustNotice"><strong>Seller-provided information</strong><p>Confirm identity, title, boundaries and other due diligence independently before payment or an agreement.</p></div></div><aside className="detailAside"><p className="eyebrow">{property.location?.state}</p><h1>{property.title}</h1><strong className="detailPrice">NGN {Number(property.price).toLocaleString()}</strong><p>{property.location?.area ? `${property.location.area}, ` : ''}{property.location?.city}</p><dl><div><dt>Land area</dt><dd>{property.landArea?.value} {property.landArea?.unit}</dd></div><div><dt>Property type</dt><dd>Land</dd></div></dl>{property.description && <p>{property.description}</p>}<div className="detailActions"><button type="button" onClick={toggleSaved}>{saved ? 'Remove saved' : 'Save property'}</button><button type="button" className="reportButton" onClick={() => setReportOpen(value => !value)}>Report listing</button></div>{reportOpen && <form className="reportForm" onSubmit={submitReport}><label>Reason<select value={reportReason} onChange={event => setReportReason(event.target.value)}><option value="suspected_fraud">Suspected fraud</option><option value="misleading_information">Misleading information</option><option value="spam">Spam</option><option value="inappropriate_content">Inappropriate content</option><option value="other">Other</option></select></label><label>Details<textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)} placeholder="Describe the concern..." /></label><button type="submit">Submit report</button></form>}<form onSubmit={sendEnquiry}><label>Ask the seller<textarea value={message} onChange={event => setMessage(event.target.value)} placeholder="Ask about access, documents or a viewing..." required /></label><button type="submit">Send enquiry</button></form>{notice && <p className="notice" role="status">{notice}</p>}</aside></div></main>
 }
 
 function AuthPage({ mode }) {
   const { login, register } = useAuth()
+  const location = useLocation()
   const [values, setValues] = useState({ name: '', email: '', password: '', capabilities: ['buyer'] })
   const [error, setError] = useState(() => {
     const messages = {
@@ -247,7 +261,8 @@ function AuthPage({ mode }) {
     try {
       if (mode === 'register') await register(values)
       else await login({ email: values.email, password: values.password })
-      window.location.href = mode === 'register' ? '/dashboard' : '/'
+      const returnToConsultants = location.state?.returnTo === '/consultants'
+      window.location.href = returnToConsultants ? '/consultants' : mode === 'register' ? '/dashboard' : '/'
     } catch (requestError) { setError(requestError.message) }
   }
   return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
@@ -400,12 +415,86 @@ function Consultants() {
   const [consultants, setConsultants] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
+  const [profileResult, setProfileResult] = useState({ userId: null, profile: null, error: '' })
+  const [profileFormOpen, setProfileFormOpen] = useState(false)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileNotice, setProfileNotice] = useState('')
+  const [profileFormError, setProfileFormError] = useState('')
+  const [profileValues, setProfileValues] = useState({
+    headline: '',
+    biography: '',
+    expertise: '',
+    serviceAreas: '',
+    yearsExperience: ''
+  })
   const [requestNotice, setRequestNotice] = useState('')
   const [requestValues, setRequestValues] = useState({ topic: '', message: '', preferredContactMethod: 'in_app' })
   const [error, setError] = useState('')
+  const profileLoading = Boolean(user && profileResult.userId !== user.id)
+  const profile = profileResult.userId === user?.id ? profileResult.profile : null
+  const profileError = profileResult.userId === user?.id ? profileResult.error : ''
   useEffect(() => {
-    api('/consultants').then(result => setConsultants(result.data)).catch(() => setError('Consultant profiles could not be loaded. Please try again later.')).finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
+    api('/consultants')
+      .then(result => { if (!cancelled) setConsultants(result.data) })
+      .catch(() => { if (!cancelled) setError('Consultant profiles could not be loaded. Please try again later.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+
+    if (user) {
+      api('/consultants/me/profile')
+        .then(result => {
+          if (cancelled) return
+          const currentProfile = result.data
+          setProfileResult({ userId: user.id, profile: currentProfile, error: '' })
+          if (currentProfile) {
+            setProfileValues({
+              headline: currentProfile.headline,
+              biography: currentProfile.biography || '',
+              expertise: currentProfile.expertise.join(', '),
+              serviceAreas: currentProfile.serviceAreas.join(', '),
+              yearsExperience: String(currentProfile.yearsExperience ?? '')
+            })
+          }
+        })
+        .catch(requestError => { if (!cancelled) setProfileResult({ userId: user.id, profile: null, error: requestError.message }) })
+    }
+    return () => { cancelled = true }
+  }, [user])
+
+  const submitProfile = async event => {
+    event.preventDefault()
+    const expertise = profileValues.expertise.split(',').map(value => value.trim()).filter(Boolean)
+    const serviceAreas = profileValues.serviceAreas.split(',').map(value => value.trim()).filter(Boolean)
+    if (!expertise.length || expertise.length > 10 || !serviceAreas.length || serviceAreas.length > 20) {
+      setProfileFormError('Enter 1-10 areas of expertise and 1-20 service areas, separated by commas.')
+      return
+    }
+
+    setProfileSaving(true)
+    setProfileFormError('')
+    setProfileNotice('')
+    try {
+      const result = await api('/consultants/profile', {
+        method: 'POST',
+        body: JSON.stringify({
+          headline: profileValues.headline,
+          biography: profileValues.biography,
+          expertise,
+          serviceAreas,
+          yearsExperience: Number(profileValues.yearsExperience)
+        })
+      })
+      setProfileResult({ userId: user.id, profile: result.data, error: '' })
+      setConsultants(current => current.filter(consultant => String(consultant.user?._id) !== String(user.id)))
+      setProfileFormOpen(false)
+      setProfileNotice('Your profile was submitted for review. It will appear in the directory after approval.')
+    } catch (requestError) {
+      setProfileFormError(requestError.message)
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
   const submitRequest = async event => {
     event.preventDefault()
     if (!user) { setRequestNotice('Sign in to request a consultation.'); return }
@@ -415,7 +504,163 @@ function Consultants() {
       setRequestValues({ topic: '', message: '', preferredContactMethod: 'in_app' })
     } catch (error) { setRequestNotice(error.message) }
   }
-  return <main className="page"><div className="pageHeading"><p className="eyebrow">Professional directory</p><h1>Find a consultant</h1><p>Review each profile and confirm professional credentials directly before engaging a consultant.</p></div><div className="consultantGrid">{loading ? <p className="notice">Loading consultants...</p> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p></div> : consultants.length ? consultants.map(profile => <article className="consultantCard" key={profile._id}><div className="avatar">{profile.user?.name?.[0] || 'LC'}</div><h2>{profile.headline}</h2><p>{profile.biography}</p><p><strong>Expertise:</strong> {profile.expertise?.join(', ')}</p><p><strong>Service areas:</strong> {profile.serviceAreas?.join(', ')}</p><span className="status">{profile.reviewStatus === 'reviewed' ? 'Profile review completed' : 'Profile status not yet reviewed'}</span><button type="button" onClick={() => { setSelected(profile); setRequestNotice('') }}>Request consultation</button></article>) : <div className="emptyState"><h2>No consultant profiles yet</h2><p>Consultant profiles will appear here when professionals join the directory.</p></div>}</div>{selected && <section className="consultationPanel"><h2>Request: {selected.headline}</h2><form onSubmit={submitRequest}><label>Topic<input value={requestValues.topic} onChange={event => setRequestValues({ ...requestValues, topic: event.target.value })} required /></label><label>Message<textarea value={requestValues.message} onChange={event => setRequestValues({ ...requestValues, message: event.target.value })} /></label><label>Preferred contact<select value={requestValues.preferredContactMethod} onChange={event => setRequestValues({ ...requestValues, preferredContactMethod: event.target.value })}><option value="in_app">In app</option><option value="email">Email</option><option value="phone">Phone</option></select></label><div className="formActions"><button type="submit">Send request</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Cancel</button></div></form>{requestNotice && <p className="notice" role="status">{requestNotice}</p>}</section>}</main>
+  return <main className="page">
+    <div className="pageHeading">
+      <p className="eyebrow">Professional directory</p>
+      <h1>Find a consultant</h1>
+      <p>Review each profile and confirm professional credentials directly before engaging a consultant.</p>
+    </div>
+    <section className="consultantJoin">
+      <div>
+        <h2>Are you a property professional?</h2>
+        <p>Share your expertise and service areas with people looking for land-buying guidance.</p>
+        {profile && <div className="consultantProfileStatus">
+          <strong>{profile.reviewStatus === 'reviewed' ? 'Your profile is listed' : profile.reviewStatus === 'rejected' ? 'Your profile needs updates' : 'Your profile is awaiting review'}</strong>
+          {profile.reviewNote && <p>{profile.reviewNote}</p>}
+        </div>}
+        {profileError && !profileFormOpen && <p className="error" role="alert">{profileError}</p>}
+        {profileNotice && <p className="notice" role="status">{profileNotice}</p>}
+      </div>
+      {user
+        ? <button type="button" className="joinConsultantButton" disabled={profileLoading} onClick={() => { setProfileFormError(''); setProfileNotice(''); setProfileFormOpen(value => !value) }}>
+          {profileLoading ? 'Loading your profile...' : profile ? 'Edit your consultant profile' : 'List your consultant profile'}
+        </button>
+        : <div className="consultantSignIn">
+          <Link className="joinConsultantButton" to="/login" state={{ returnTo: '/consultants' }}>Sign in to list your profile</Link>
+          <p>New to LandConnect? <Link to="/register" state={{ returnTo: '/consultants' }}>Create an account</Link></p>
+        </div>}
+    </section>
+    {user && profileFormOpen && <section className="consultationPanel consultantProfilePanel">
+      <h2>{profile ? 'Update your consultant profile' : 'Create your consultant profile'}</h2>
+      <p className="mutedText">Submitted profiles are reviewed before appearing publicly. Updating a listed profile sends it for review again.</p>
+      <form onSubmit={submitProfile}>
+        <label>Professional headline<input value={profileValues.headline} maxLength="120" onChange={event => setProfileValues({ ...profileValues, headline: event.target.value })} placeholder="e.g. Land surveyor serving Lagos" required /></label>
+        <label>About you<textarea value={profileValues.biography} maxLength="2000" onChange={event => setProfileValues({ ...profileValues, biography: event.target.value })} placeholder="Describe your experience and the services you offer" /></label>
+        <label>Areas of expertise<input value={profileValues.expertise} onChange={event => setProfileValues({ ...profileValues, expertise: event.target.value })} placeholder="Surveying, title documentation, land valuation" required /></label>
+        <label>Service areas<input value={profileValues.serviceAreas} onChange={event => setProfileValues({ ...profileValues, serviceAreas: event.target.value })} placeholder="Lagos, Ogun" required /></label>
+        <label>Years of experience<input type="number" min="0" max="80" value={profileValues.yearsExperience} onChange={event => setProfileValues({ ...profileValues, yearsExperience: event.target.value })} required /></label>
+        {profileError && <p className="error" role="alert">{profileError}</p>}
+        {profileFormError && <p className="error" role="alert">{profileFormError}</p>}
+        <div className="formActions"><button type="submit" disabled={profileSaving}>{profileSaving ? 'Submitting...' : 'Submit for review'}</button><button type="button" className="secondaryButton" disabled={profileSaving} onClick={() => setProfileFormOpen(false)}>Cancel</button></div>
+      </form>
+    </section>}
+    <div className="consultantGrid">
+      {loading ? <p className="notice">Loading consultants...</p> : error ? <div className="emptyState"><p className="error" role="alert">{error}</p></div> : consultants.length ? consultants.map(consultant => <article className="consultantCard" key={consultant._id}>
+        <div className="avatar">{consultant.user?.name?.[0] || 'LC'}</div>
+        <h2>{consultant.headline}</h2>
+        <p>{consultant.biography}</p>
+        <p><strong>Expertise:</strong> {consultant.expertise?.join(', ')}</p>
+        <p><strong>Service areas:</strong> {consultant.serviceAreas?.join(', ')}</p>
+        <p><strong>Experience:</strong> {typeof consultant.yearsExperience === 'number' ? `${consultant.yearsExperience} years` : 'Not provided'}</p>
+        <span className="status">Profile reviewed</span>
+        <button type="button" onClick={() => { setSelected(consultant); setRequestNotice('') }}>Request consultation</button>
+      </article>) : <div className="emptyState"><h2>No consultant profiles yet</h2><p>Submit your profile for review to be listed here.</p></div>}
+    </div>
+    {selected && <section className="consultationPanel">
+      <h2>Request: {selected.headline}</h2>
+      <form onSubmit={submitRequest}>
+        <label>Topic<input value={requestValues.topic} onChange={event => setRequestValues({ ...requestValues, topic: event.target.value })} required /></label>
+        <label>Message<textarea value={requestValues.message} onChange={event => setRequestValues({ ...requestValues, message: event.target.value })} /></label>
+        <label>Preferred contact<select value={requestValues.preferredContactMethod} onChange={event => setRequestValues({ ...requestValues, preferredContactMethod: event.target.value })}><option value="in_app">In app</option><option value="email">Email</option><option value="phone">Phone</option></select></label>
+        <div className="formActions"><button type="submit">Send request</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Cancel</button></div>
+      </form>
+      {requestNotice && <p className="notice" role="status">{requestNotice}</p>}
+    </section>}
+  </main>
+}
+
+const documentTypeOptions = [
+  ['certificate_of_occupancy', 'Certificate of Occupancy'],
+  ['deed_of_assignment', 'Deed of Assignment'],
+  ['survey_plan', 'Survey plan'],
+  ['governors_consent', "Governor's Consent"],
+  ['other', 'Other supporting document']
+]
+
+function VerificationSubmission({ property, verification, onSubmitted }) {
+  const [documents, setDocuments] = useState([])
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const canSubmit = !verification || ['more_information_required', 'rejected'].includes(verification.status)
+
+  const selectDocuments = event => {
+    const selected = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (documents.length + selected.length > 5) {
+      setError('Upload no more than five documents.')
+      return
+    }
+    if (selected.some(file => !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      setError('Choose PDF, JPEG, PNG, or WebP documents.')
+      return
+    }
+    if (selected.some(file => file.size > 10 * 1024 * 1024)) {
+      setError('Each document must be 10 MB or smaller.')
+      return
+    }
+    setError('')
+    setDocuments(current => [...current, ...selected.map(file => ({ file, type: 'other' }))])
+  }
+
+  const updateType = (index, type) => {
+    setDocuments(current => current.map((document, position) => position === index ? { ...document, type } : document))
+  }
+
+  const submit = async () => {
+    if (!documents.length) {
+      setError('Choose at least one supporting document.')
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    setNotice('')
+    const body = new FormData()
+    documents.forEach(document => {
+      body.append('documents', document.file)
+      body.append('documentTypes', document.type)
+    })
+    try {
+      const result = await api(`/properties/${property._id}/verification`, { method: 'POST', body })
+      setDocuments([])
+      setNotice('Documents submitted for review.')
+      onSubmitted(result.data)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return <section className="verificationPanel">
+    <h3>Land-document review</h3>
+    <p className="mutedText">Uploads are private to you and authorized reviewers. Review is not legal advice or a guarantee of authenticity, ownership, or title.</p>
+    {verification && <div className="verificationSummary">
+      <VerificationStatus status={verification.status} />
+      {verification.sellerVisibleNotes && <p className="notice">{verification.sellerVisibleNotes}</p>}
+      {verification.documents.map(document => <a
+        className="documentLink"
+        href={`${API}/verifications/${verification.id}/documents/${document.id}`}
+        key={document.id}
+        target="_blank"
+        rel="noreferrer"
+      >Open {document.originalName}</a>)}
+    </div>}
+    {canSubmit && <>
+      <label className="documentPicker">Add supporting documents<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple disabled={submitting} onChange={selectDocuments} /></label>
+      <p className="mutedText">PDF, JPEG, PNG, or WebP; up to five files, 10 MB each.</p>
+      {documents.length > 0 && <ul className="selectedImages">{documents.map((document, index) => <li key={`${document.file.name}-${document.file.lastModified}-${index}`}>
+        <span>{document.file.name}</span>
+        <select aria-label={`Document type for ${document.file.name}`} value={document.type} disabled={submitting} onChange={event => updateType(index, event.target.value)}>
+          {documentTypeOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+        </select>
+        <button type="button" className="linkButton" disabled={submitting} onClick={() => setDocuments(current => current.filter((_, position) => position !== index))}>Remove</button>
+      </li>)}</ul>}
+      <button type="button" disabled={submitting || !documents.length} onClick={submit}>{submitting ? 'Uploading...' : verification ? 'Resubmit documents' : 'Submit documents'}</button>
+    </>}
+    {error && <p className="error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+  </section>
 }
 
 function Dashboard() {
@@ -423,24 +668,52 @@ function Dashboard() {
   const [listings, setListings] = useState([])
   const [saved, setSaved] = useState([])
   const [enquiries, setEnquiries] = useState([])
+  const [verifications, setVerifications] = useState([])
+  const [verificationLoading, setVerificationLoading] = useState(true)
+  const [verificationError, setVerificationError] = useState('')
   useEffect(() => {
     if (user) {
       api('/users/me/properties').then(result => setListings(result.data)).catch(() => setListings([]))
       api('/users/me/saved-properties').then(result => setSaved(result.data)).catch(() => setSaved([]))
       api('/enquiries').then(result => setEnquiries(result.data)).catch(() => setEnquiries([]))
+      api('/users/me/verifications')
+        .then(result => setVerifications(result.data))
+        .catch(error => setVerificationError(error.message))
+        .finally(() => setVerificationLoading(false))
     }
   }, [user])
   if (!user) return <Navigate to="/login" replace />
-  return <main className="page"><div className="pageHeading dashboardHeading"><img className="dashboardLogo" src="/logo.png" alt="" /><div><p className="eyebrow">Account dashboard</p><h1>Welcome, {user.name}</h1></div></div><div className="dashboardStats"><article><span>My listings</span><strong>{listings.length}</strong></article><article><span>Saved properties</span><strong>{saved.length}</strong></article><article><span>Enquiries</span><strong>{enquiries.length}</strong></article></div><section className="dashboardSection"><div className="sectionHeading"><h2>My listings</h2><Link className="secondaryButton" to="/sell">Create listing</Link></div>{listings.length ? <div className="propertyGrid">{listings.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>Create your first draft and submit it for review.</p></div>}</section><section className="dashboardSection"><h2>Saved properties</h2>{saved.length ? <div className="propertyGrid">{saved.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No saved properties</h3><p>Save listings while exploring opportunities.</p></div>}</section><section className="dashboardSection"><h2>Enquiries</h2>{enquiries.length ? enquiries.map(enquiry => <article className="reportRow" key={enquiry._id}><div><strong>{enquiry.property?.title || 'Property enquiry'}</strong><p>{enquiry.message}</p></div><span className="status">{enquiry.status}</span></article>) : <div className="emptyState"><h3>No enquiries yet</h3><p>Messages between buyers and sellers will appear here.</p></div>}</section></main>
+  const verificationByProperty = new Map(verifications.map(item => [String(item.property?._id || item.property), item]))
+  const updateVerification = updated => {
+    setVerifications(current => [updated, ...current.filter(item => String(item.property?._id || item.property) !== String(updated.property))])
+  }
+  return <main className="page">
+    <div className="pageHeading dashboardHeading"><img className="dashboardLogo" src="/logo.png" alt="" /><div><p className="eyebrow">Account dashboard</p><h1>Welcome, {user.name}</h1></div></div>
+    <div className="dashboardStats"><article><span>My listings</span><strong>{listings.length}</strong></article><article><span>Saved properties</span><strong>{saved.length}</strong></article><article><span>Enquiries</span><strong>{enquiries.length}</strong></article></div>
+    <section className="dashboardSection">
+      <div className="sectionHeading"><h2>My listings</h2><Link className="secondaryButton" to="/sell">Create listing</Link></div>
+      {verificationError && <p className="error" role="alert">Verification status could not be loaded: {verificationError}</p>}
+      {verificationLoading ? <p className="notice">Loading document review status...</p> : listings.length ? <div className="sellerListingQueue">{listings.map(property => <article className="sellerListing" key={property._id}>
+        <PropertyCard property={property} />
+        <VerificationSubmission property={property} verification={verificationByProperty.get(property._id)} onSubmitted={updateVerification} />
+      </article>)}</div> : <div className="emptyState"><h3>No listings yet</h3><p>Create your first draft and submit it for review.</p></div>}
+    </section>
+    <section className="dashboardSection"><h2>Saved properties</h2>{saved.length ? <div className="propertyGrid">{saved.map(property => <PropertyCard property={property} key={property._id} />)}</div> : <div className="emptyState"><h3>No saved properties</h3><p>Save listings while exploring opportunities.</p></div>}</section>
+    <section className="dashboardSection"><h2>Enquiries</h2>{enquiries.length ? enquiries.map(enquiry => <article className="reportRow" key={enquiry._id}><div><strong>{enquiry.property?.title || 'Property enquiry'}</strong><p>{enquiry.message}</p></div><span className="status">{enquiry.status}</span></article>) : <div className="emptyState"><h3>No enquiries yet</h3><p>Messages between buyers and sellers will appear here.</p></div>}</section>
+  </main>
 }
 
 function Admin() {
   const { user, loading: authLoading } = useAuth()
   const [reports, setReports] = useState([])
   const [listings, setListings] = useState([])
+  const [verifications, setVerifications] = useState([])
+  const [consultantProfiles, setConsultantProfiles] = useState([])
   const [loading, setLoading] = useState(true)
   const [reviewingId, setReviewingId] = useState(null)
   const [reviewNotes, setReviewNotes] = useState({})
+  const [verificationNotes, setVerificationNotes] = useState({})
+  const [consultantReviewNotes, setConsultantReviewNotes] = useState({})
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const canModerate = user?.roles?.some(role => ['admin', 'moderator'].includes(role)) || false
@@ -449,11 +722,13 @@ function Admin() {
     if (!canModerate) return
 
     let cancelled = false
-    Promise.all([api('/admin/reports'), api('/admin/properties/pending')])
-      .then(([reportResult, listingResult]) => {
+    Promise.all([api('/admin/reports'), api('/admin/properties/pending'), api('/admin/verifications'), api('/admin/consultants/pending')])
+      .then(([reportResult, listingResult, verificationResult, consultantResult]) => {
         if (cancelled) return
         setReports(reportResult.data)
         setListings(listingResult.data)
+        setVerifications(verificationResult.data)
+        setConsultantProfiles(consultantResult.data)
       })
       .catch(requestError => {
         if (!cancelled) setError(requestError.message)
@@ -489,6 +764,58 @@ function Admin() {
     }
   }
 
+  const reviewVerification = async (verificationId, status) => {
+    const sellerVisibleNotes = verificationNotes[verificationId]?.trim()
+    if (['more_information_required', 'rejected'].includes(status) && !sellerVisibleNotes) {
+      setError('Add a note for the seller before requesting more information or rejecting documents.')
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setReviewingId(verificationId)
+    try {
+      await api(`/admin/verifications/${verificationId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, sellerVisibleNotes })
+      })
+      if (status === 'under_review') {
+        setVerifications(current => current.map(item => item.id === verificationId ? { ...item, status } : item))
+      } else {
+        setVerifications(current => current.filter(item => item.id !== verificationId))
+      }
+      setNotice(status === 'verified' ? 'Document review marked complete.' : 'Verification decision saved.')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
+  const reviewConsultant = async (profileId, reviewStatus) => {
+    const reviewNote = consultantReviewNotes[profileId]?.trim()
+    if (reviewStatus === 'rejected' && !reviewNote) {
+      setError('Add a note explaining what the consultant should update.')
+      return
+    }
+
+    setError('')
+    setNotice('')
+    setReviewingId(profileId)
+    try {
+      await api(`/admin/consultants/${profileId}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reviewStatus, reviewNote })
+      })
+      setConsultantProfiles(current => current.filter(profile => profile._id !== profileId))
+      setNotice(reviewStatus === 'reviewed' ? 'Consultant profile approved and listed.' : 'Consultant profile declined.')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setReviewingId(null)
+    }
+  }
+
   if (authLoading) return <main className="page"><p className="notice">Checking your account...</p></main>
   if (!user) return <Navigate to="/login" replace />
   if (!canModerate) return <main className="page"><div className="emptyState"><h1>Access restricted</h1><p>You do not have moderator permissions.</p></div></main>
@@ -496,6 +823,53 @@ function Admin() {
     <div className="pageHeading"><p className="eyebrow">Administration</p><h1>Moderation dashboard</h1><p>Review submitted listings before they appear publicly.</p></div>
     {error && <p className="error" role="alert">{error}</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
+    <section className="dashboardSection">
+      <h2>Consultant profiles awaiting review ({consultantProfiles.length})</h2>
+      {loading ? <p className="notice">Loading consultant profiles...</p> : consultantProfiles.length ? <div className="adminQueue">
+        {consultantProfiles.map(profile => <article className="verificationReview" key={profile._id}>
+          <div className="verificationReviewHeading">
+            <div><h3>{profile.headline}</h3><p>{profile.user?.name} · {profile.user?.email}</p></div>
+            <span className="status">Pending review</span>
+          </div>
+          <p>{profile.biography || 'No biography provided.'}</p>
+          <p><strong>Expertise:</strong> {profile.expertise.join(', ')}</p>
+          <p><strong>Service areas:</strong> {profile.serviceAreas.join(', ')}</p>
+          <p><strong>Experience:</strong> {typeof profile.yearsExperience === 'number' ? `${profile.yearsExperience} years` : 'Not provided'}</p>
+          <label className="reviewNote">Note for consultant<textarea maxLength="2000" value={consultantReviewNotes[profile._id] || ''} onChange={event => setConsultantReviewNotes(current => ({ ...current, [profile._id]: event.target.value }))} placeholder="Required when declining" /></label>
+          <div className="formActions">
+            <button type="button" disabled={reviewingId !== null} onClick={() => reviewConsultant(profile._id, 'reviewed')}>Approve and list</button>
+            <button type="button" className="secondaryButton" disabled={reviewingId !== null} onClick={() => reviewConsultant(profile._id, 'rejected')}>Decline</button>
+          </div>
+        </article>)}
+      </div> : <div className="emptyState"><h3>No consultant profiles awaiting review</h3></div>}
+    </section>
+    <section className="dashboardSection">
+      <h2>Land-document verification requests ({verifications.length})</h2>
+      {loading ? <p className="notice">Loading verification requests...</p> : verifications.length ? <div className="adminQueue">
+        {verifications.map(verification => <article className="verificationReview" key={verification.id}>
+          <div className="verificationReviewHeading">
+            <div>
+              <h3>{verification.property?.title || 'Property listing'}</h3>
+              <p>{[verification.property?.location?.area, verification.property?.location?.city, verification.property?.location?.state].filter(Boolean).join(', ')}</p>
+            </div>
+            <VerificationStatus status={verification.status} />
+          </div>
+          <p><strong>Seller:</strong> {verification.seller?.name || 'Unknown'}{verification.seller?.email && <> ({verification.seller.email})</>}</p>
+          <p><strong>Submitted:</strong> {new Date(verification.submittedAt).toLocaleString()}</p>
+          <ul className="verificationDocuments">{verification.documents.map(document => <li key={document.id}>
+            <span>{documentTypeOptions.find(([value]) => value === document.documentType)?.[1] || 'Supporting document'}: {document.originalName}</span>
+            <a href={`${API}/verifications/${verification.id}/documents/${document.id}`} target="_blank" rel="noreferrer">Open private document</a>
+          </li>)}</ul>
+          <label className="reviewNote">Note for seller<textarea maxLength="2000" value={verificationNotes[verification.id] || ''} onChange={event => setVerificationNotes(current => ({ ...current, [verification.id]: event.target.value }))} placeholder="Required to request more information or decline" /></label>
+          <div className="formActions">
+            <button type="button" disabled={reviewingId !== null || verification.status === 'under_review'} onClick={() => reviewVerification(verification.id, 'under_review')}>Mark under review</button>
+            <button type="button" className="secondaryButton" disabled={reviewingId !== null} onClick={() => reviewVerification(verification.id, 'more_information_required')}>Request more information</button>
+            <button type="button" disabled={reviewingId !== null} onClick={() => reviewVerification(verification.id, 'verified')}>Mark review complete</button>
+            <button type="button" className="secondaryButton" disabled={reviewingId !== null} onClick={() => reviewVerification(verification.id, 'rejected')}>Decline documents</button>
+          </div>
+        </article>)}
+      </div> : <div className="emptyState"><h3>No verification requests awaiting review</h3></div>}
+    </section>
     <section className="dashboardSection">
       <h2>Pending listing reviews ({listings.length})</h2>
       {loading ? <p className="notice">Loading listing reviews...</p> : listings.length ? <div className="adminQueue">

@@ -83,6 +83,39 @@ test('image uploads require authentication', async () => {
   assert.equal(response.status, 401)
 })
 
+test('verification document submission and access require authentication', async () => {
+  const propertyId = '507f1f77bcf86cd799439011'
+  const verificationId = '507f1f77bcf86cd799439012'
+  const documentId = '507f1f77bcf86cd799439013'
+  const responses = await Promise.all([
+    request(`/api/v1/properties/${propertyId}/verification`, { method: 'POST' }),
+    request('/api/v1/users/me/verifications'),
+    request('/api/v1/admin/verifications'),
+    request(`/api/v1/verifications/${verificationId}/documents/${documentId}`),
+    request(`/api/v1/admin/verifications/${verificationId}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'verified' })
+    })
+  ])
+  assert.deepEqual(responses.map(response => response.status), [401, 401, 401, 401, 401])
+})
+
+test('consultant profile management and moderation require authentication', async () => {
+  const profileId = '507f1f77bcf86cd799439011'
+  const responses = await Promise.all([
+    request('/api/v1/consultants/me/profile'),
+    request('/api/v1/consultants/profile', { method: 'POST' }),
+    request('/api/v1/admin/consultants/pending'),
+    request(`/api/v1/admin/consultants/${profileId}/review`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ reviewStatus: 'reviewed' })
+    })
+  ])
+  assert.deepEqual(responses.map(response => response.status), [401, 401, 401, 401])
+})
+
 test('current-user endpoint returns a null user when logged out', async () => {
   const server = createApp().listen(0)
   await new Promise(resolve => server.once('listening', resolve))

@@ -1,9 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { ConsultantProfile, ConsultationRequest } from '../../models/Consultant.js'
-import { requireAuth } from '../../middleware/auth.js'
+import { AuditLog } from '../../models/AuditLog.js'
+import { requireAuth, requireRole } from '../../middleware/auth.js'
 
 export const consultantRouter = Router()
+const publicProfileFields = 'headline biography expertise serviceAreas yearsExperience reviewStatus user'
 
 consultantRouter.get('/consultants', async (req, res, next) => {
   try {
@@ -12,8 +14,17 @@ consultantRouter.get('/consultants', async (req, res, next) => {
     const filter = { reviewStatus: 'reviewed' }
     if (expertise) filter.expertise = expertise
     if (area) filter.serviceAreas = area
-    const items = await ConsultantProfile.find(filter).populate('user', 'name avatar location')
+    const items = await ConsultantProfile.find(filter)
+      .select(publicProfileFields)
+      .populate('user', 'name avatar location')
     res.json({ success: true, data: items, meta: { total: items.length } })
+  } catch (error) { next(error) }
+})
+
+consultantRouter.get('/consultants/me/profile', requireAuth, async (req, res, next) => {
+  try {
+    const profile = await ConsultantProfile.findOne({ user: req.user.id })
+    res.json({ success: true, data: profile })
   } catch (error) { next(error) }
 })
 
@@ -28,11 +39,9 @@ consultantRouter.post('/consultants/profile', requireAuth, async (req, res, next
     }).parse(req.body)
     const profile = await ConsultantProfile.findOneAndUpdate(
       { user: req.user.id },
-      { $set: body },
-      { upsert: true, new: true, runValidators: true }
+      { $set: { ...body, reviewStatus: 'pending', reviewNote: '', reviewedBy: null, reviewedAt: null } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     )
-    if (profile.reviewStatus === 'not_submitted') profile.reviewStatus = 'pending'
-    await profile.save()
     res.status(201).json({ success: true, data: profile })
   } catch (error) {
     if (error instanceof z.ZodError) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Please check the submitted fields', details: error.issues } })
@@ -42,21 +51,73 @@ consultantRouter.post('/consultants/profile', requireAuth, async (req, res, next
 
 consultantRouter.get('/consultants/:id', async (req, res, next) => {
   try {
-    const profile = await ConsultantProfile.findById(req.params.id).populate('user', 'name avatar location')
+    const id = z.string().regex(/^[a-f\d]{24}$/i).safeParse(req.params.id)
+    if (!id.success) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'The consultant reference is invalid', details: [] } })
+    const profile = await ConsultantProfile.findOne({ _id: id.data, reviewStatus: 'reviewed' })
+      .select(publicProfileFields)
+      .populate('user', 'name avatar location')
     if (!profile) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Consultant not found', details: [] } })
     res.json({ success: true, data: profile })
   } catch (error) { next(error) }
 })
 
+consultantRouter.get('/admin/consultants/pending', requireAuth, requireRole('moderator', 'admin'), async (_req, res, next) => {
+  try {
+    const profiles = await ConsultantProfile.find({ reviewStatus: 'pending' })
+      .populate('user', 'name email')
+      .sort({ updatedAt: 1 })
+      .limit(100)
+    res.json({ success: true, data: profiles, meta: { total: profiles.length } })
+  } catch (error) { next(error) }
+})
+
+consultantRouter.patch('/admin/consultants/:id/review', requireAuth, requireRole('moderator', 'admin'), async (req, res, next) => {
+  try {
+    const id = z.string().regex(/^[a-f\d]{24}$/i).safeParse(req.params.id)
+    if (!id.success) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'The consultant reference is invalid', details: [] } })
+    const body = z.object({
+      reviewStatus: z.enum(['reviewed', 'rejected']),
+      reviewNote: z.string().trim().max(2000).optional()
+    }).parse(req.body)
+    if (body.reviewStatus === 'rejected' && !body.reviewNote) {
+      return res.status(400).json({ success: false, error: { code: 'REVIEW_NOTE_REQUIRED', message: 'Add a note explaining what the consultant should update.', details: [] } })
+    }
+    const profile = await ConsultantProfile.findById(id.data)
+    if (!profile) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Consultant profile not found', details: [] } })
+    if (profile.reviewStatus !== 'pending') {
+      return res.status(409).json({ success: false, error: { code: 'PROFILE_NOT_REVIEWABLE', message: 'This consultant profile is no longer awaiting review.', details: [] } })
+    }
+    profile.reviewStatus = body.reviewStatus
+    profile.reviewNote = body.reviewNote || ''
+    profile.reviewedBy = req.user.id
+    profile.reviewedAt = new Date()
+    await profile.save()
+    await AuditLog.create({
+      actor: req.user.id,
+      action: 'consultant.profile_reviewed',
+      targetType: 'consultant',
+      target: profile.id,
+      reason: profile.reviewNote,
+      metadata: { reviewStatus: profile.reviewStatus }
+    })
+    res.json({ success: true, data: profile })
+  } catch (error) {
+    if (error instanceof z.ZodError) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Please check the review decision', details: error.issues } })
+    next(error)
+  }
+})
+
 consultantRouter.post('/consultants/:id/requests', requireAuth, async (req, res, next) => {
   try {
+    const id = z.string().regex(/^[a-f\d]{24}$/i).safeParse(req.params.id)
+    if (!id.success) return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'The consultant reference is invalid', details: [] } })
     const body = z.object({
       topic: z.string().trim().min(3).max(120),
       message: z.string().trim().max(3000).optional(),
       preferredContactMethod: z.enum(['in_app', 'email', 'phone']).default('in_app')
     }).parse(req.body)
-    const profile = await ConsultantProfile.findById(req.params.id)
-    if (!profile) return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Consultant not found', details: [] } })
+    const profile = await ConsultantProfile.findById(id.data)
+    if (!profile || profile.reviewStatus !== 'reviewed') return res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Consultant not found', details: [] } })
     const request = await ConsultationRequest.create({ ...body, requester: req.user.id, consultant: profile.id })
     res.status(201).json({ success: true, data: request })
   } catch (error) { next(error) }

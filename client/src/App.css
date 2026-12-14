@@ -191,6 +191,22 @@
 .topicPanel { border-left: 1px solid var(--border); padding-left: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .topicPanel button { border: 0; background: transparent; color: var(--green); font-weight: 700; cursor: pointer; }
 .consultantGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.consultantJoin { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 22px 0; padding: 22px; background: #fff; border: 1px solid var(--border); }
+.consultantJoin h2 { margin: 0 0 6px; font-size: 20px; }
+.consultantJoin p { margin: 0; color: var(--muted); line-height: 1.6; }
+.consultantSignIn { display: grid; justify-items: start; gap: 8px; }
+.consultantSignIn p { font-size: 13px; }
+.consultantSignIn p a { color: var(--green); font-weight: 700; }
+.consultantProfileStatus { display: grid; gap: 5px; margin-top: 12px; color: var(--green-dark); }
+.consultantProfileStatus p { font-size: 13px; }
+.joinConsultantButton { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-height: 44px; padding: 11px 16px; border: 0; border-radius: 3px; background: var(--green); color: #fff; text-decoration: none; font-weight: 700; cursor: pointer; }
+.joinConsultantButton:hover { background: var(--green-dark); }
+.joinConsultantButton:disabled { opacity: .6; cursor: wait; }
+.consultantProfilePanel { display: grid; gap: 12px; }
+.consultantProfilePanel h2, .consultantProfilePanel > p { margin-top: 0; }
+.consultantProfilePanel form { display: grid; gap: 14px; }
+.consultantProfilePanel label { display: grid; gap: 7px; font-size: 13px; font-weight: 700; }
+.consultantProfilePanel textarea { min-height: 110px; resize: vertical; }
 .consultantCard { background: #fff; border: 1px solid var(--border); padding: 20px; }
 .avatar { width: 44px; height: 44px; border-radius: 50%; background: #edf3ff; color: var(--green); display: grid; place-items: center; font-weight: 700; }
 .consultantCard h2 { font-family: Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 500; }
@@ -204,6 +220,25 @@
 .dashboardStats strong { font-size: 26px; color: var(--green); }
 .dashboardSection { margin-top: 34px; }
 .adminQueue { display: grid; gap: 16px; }
+.verificationStatus { display: inline-flex; width: max-content; max-width: 100%; background: #edf3ff; color: #174b83; border: 1px solid #d5e2f1; padding: 4px 8px; font-size: 11px; font-weight: 700; line-height: 1.4; }
+.propertyBody > .verificationStatus { margin-top: 10px; }
+.sellerListingQueue { display: grid; gap: 14px; }
+.sellerListing { background: #fff; border: 1px solid var(--border); padding: 18px; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; }
+.sellerListing h3, .verificationReview h3 { margin: 0 0 6px; }
+.verificationPanel { display: grid; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.verificationPanel h3 { font-size: 17px; }
+.verificationPanel > p, .verificationSummary > p { margin: 0; }
+.verificationSummary { display: grid; justify-items: start; gap: 8px; }
+.verificationPanel button { justify-self: start; border: 0; border-radius: 3px; background: var(--green); color: #fff; font-weight: 700; padding: 11px 15px; cursor: pointer; }
+.verificationPanel button:disabled { opacity: .6; cursor: wait; }
+.documentPicker { display: grid; gap: 7px; font-size: 13px; font-weight: 700; }
+.documentLink, .verificationDocuments a { color: var(--green); font-weight: 700; }
+.verificationDocuments { display: grid; gap: 9px; list-style: none; margin: 0; padding: 0; }
+.verificationDocuments li { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--border); padding-top: 9px; }
+.verificationReview { display: grid; gap: 12px; background: #fff; border: 1px solid var(--border); padding: 18px; }
+.verificationReview > p { margin: 0; }
+.verificationReviewHeading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.verificationReviewHeading p { margin: 0; color: var(--muted); }
 .adminListing { background: #fff; border: 1px solid var(--border); padding: 18px; display: grid; gap: 18px; }
 .adminListing.hasImage { grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); }
 .adminListingImage { width: 100%; height: 190px; object-fit: cover; }
@@ -252,6 +287,7 @@
   .authLogo { width: 220px; height: 70px; }
   .dashboardHeading { align-items: flex-start; }
   .dashboardLogo { width: 180px; height: 64px; }
+  .consultantJoin { align-items: flex-start; flex-direction: column; padding: 18px; }
   .nav.open { grid-template-columns: 1fr; }
   .heroSection { padding: 30px 16px 38px; gap: 20px; }
   .heroCopy h1 { font-size: 40px; }
@@ -270,6 +306,8 @@
   .formGrid { grid-template-columns: 1fr; }
   .detailImage { height: 280px; }
   .adminListing.hasImage { grid-template-columns: 1fr; }
+  .sellerListing { grid-template-columns: 1fr; }
+  .verificationDocuments li, .verificationReviewHeading { align-items: flex-start; flex-direction: column; }
   .footer { grid-template-columns: 1fr; padding: 30px 16px; }
   .footerLinks { flex-direction: row; flex-wrap: wrap; }
 }

@@ -31,6 +31,11 @@ const propertySchema = new mongoose.Schema({
   },
   moderationStatus: { type: String, enum: ['draft', 'pending_review', 'published', 'rejected', 'removed'], default: 'draft' },
   listingStatus: { type: String, enum: ['available', 'under_offer', 'sold', 'archived'], default: 'available' },
+  verificationStatus: {
+    type: String,
+    enum: ['not_submitted', 'pending', 'under_review', 'more_information_required', 'verified', 'rejected'],
+    default: 'not_submitted'
+  },
   reviewNote: String
 }, { timestamps: true })
 

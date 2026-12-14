@@ -11,6 +11,7 @@ import { communityRouter } from './modules/community/community.routes.js'
 import { consultantRouter } from './modules/consultants/consultant.routes.js'
 import { reportRouter } from './modules/reports/report.routes.js'
 import { uploadRouter } from './modules/uploads/upload.routes.js'
+import { verificationRouter } from './modules/verifications/verification.routes.js'
 import { userRouter } from './modules/users/user.routes.js'
 import { errorHandler } from './middleware/error.js'
 
@@ -78,6 +79,7 @@ export function createApp() {
   app.use('/api/v1', consultantRouter)
   app.use('/api/v1', reportRouter)
   app.use('/api/v1', uploadRouter)
+  app.use('/api/v1', verificationRouter)
   app.use('/api/v1', userRouter)
   app.use((_req, res) => {
     res.status(404).json({

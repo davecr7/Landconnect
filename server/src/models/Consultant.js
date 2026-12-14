@@ -8,6 +8,9 @@ const consultantSchema = new mongoose.Schema({
   serviceAreas: [{ type: String }],
   yearsExperience: { type: Number, min: 0, max: 80 },
   reviewStatus: { type: String, enum: ['not_submitted', 'pending', 'reviewed', 'rejected'], default: 'not_submitted' },
+  reviewNote: { type: String, maxlength: 2000, default: '' },
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date,
   credentialChecks: [{
     checkType: String,
     status: String,
