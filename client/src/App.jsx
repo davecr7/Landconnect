@@ -28,7 +28,12 @@ async function api(path, options = {}) {
   })
   if (response.status === 204) return null
   const body = await response.json()
-  if (!response.ok) throw new Error(body.error?.message || 'Request failed')
+  if (!response.ok) {
+    const error = new Error(body.error?.message || 'Request failed')
+    error.status = response.status
+    error.path = path
+    throw error
+  }
   return body
 }
 
@@ -352,7 +357,11 @@ function SellLand() {
         setNotice('Draft saved. Submit it for review from your dashboard.')
       }
       setSelectedImages([])
-    } catch (error) { setNotice(error.message) }
+    } catch (error) {
+      setNotice(error.status === 404 && error.path === '/uploads/images'
+        ? 'Photo uploads are unavailable on the live API. Your listing was not created. Please have the API redeployed, then try again.'
+        : error.message)
+    }
     finally { setSubmitting(false) }
   }
   if (!user) return <Navigate to="/login" replace />
