@@ -132,6 +132,11 @@
 .pageHeading { margin-bottom: 20px; }
 .pageHeading h1 { font-size: 44px; margin: 7px 0; }
 .pageHeading > p:last-child { color: var(--muted); line-height: 1.6; }
+.exploreFeature { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; gap: 30px; margin: 22px 0 28px; padding: 18px; background: #efeee8; }
+.exploreFeature img { width: 100%; height: 300px; object-fit: cover; object-position: center 55%; display: block; }
+.exploreFeatureCopy { max-width: 420px; padding: 12px; }
+.exploreFeatureCopy h2 { margin: 6px 0 12px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(25px, 3vw, 36px); font-weight: 500; line-height: 1.2; letter-spacing: -.4px; }
+.exploreFeatureCopy > p:last-child { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .filters button { border: 1px solid var(--border); background: #fff; border-radius: 3px; padding: 8px 12px; color: #555e56; cursor: pointer; }
 .filters .filterActive { background: var(--green); color: #fff; border-color: var(--green); }
@@ -298,6 +303,9 @@
   .heroImage { height: 270px; }
   .trustCard { left: 10px; bottom: 0; width: min(270px, calc(100% - 20px)); }
   .section, .page { padding: 38px 16px; }
+  .exploreFeature { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
+  .exploreFeature img { height: 230px; }
+  .exploreFeatureCopy { padding: 8px 4px 12px; }
   .sectionHeading { align-items: flex-start; }
   .sectionHeading h2, .pageHeading h1 { font-size: 32px; }
   .propertyGrid, .loadingGrid, .consultantGrid, .dashboardStats { grid-template-columns: 1fr; }

@@ -196,6 +196,14 @@ function Explore() {
   const clearFilters = () => navigate('/explore')
   return <main className="page">
     <div className="pageHeading"><p className="eyebrow">Land listings</p><h1>Explore lands</h1><p>Search available listings and contact sellers for more information.</p></div>
+    <section className="exploreFeature" aria-labelledby="explore-feature-heading">
+      <img src="/buildcnn.jpg" alt="A house under construction with scaffolding on a plot of land" />
+      <div className="exploreFeatureCopy">
+        <p className="eyebrow">Build inspiration</p>
+        <h2 id="explore-feature-heading">Start with land. Imagine what comes next.</h2>
+        <p>This construction photo is for inspiration only; it is not an available property listing.</p>
+      </div>
+    </section>
     <SearchBar compact />
     <div className="filters">
       <button type="button" className={sort === 'newest' ? 'filterActive' : ''} onClick={() => setSort('newest')}>Newest</button>
