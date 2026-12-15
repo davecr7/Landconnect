@@ -128,6 +128,16 @@ test('current-user endpoint returns a null user when logged out', async () => {
   await new Promise(resolve => server.close(resolve))
 })
 
+test('logout expires only the authentication cookie', async () => {
+  const response = await request('/api/v1/auth/logout', {
+    method: 'POST',
+    headers: { cookie: 'lc_session=expired-session' }
+  })
+  assert.equal(response.status, 204)
+  assert.match(response.headers.get('set-cookie'), /^lc_session=;/)
+  assert.match(response.headers.get('set-cookie'), /Expires=/i)
+})
+
 test('Google sign-in returns a clear frontend error when OAuth is not configured', async () => {
   await withEnvironment({
     GOOGLE_CLIENT_ID: undefined,

@@ -7,6 +7,7 @@ const currentYear = new Date().getFullYear()
 const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
 const INACTIVITY_WARNING_MS = 14 * 60 * 1000
 const LAST_ACTIVITY_KEY = 'lc_last_activity'
+const LAST_PAGE_KEY = 'lc_last_visited_page'
 const SESSION_LOGOUT_KEY = 'lc_session_logout'
 const AuthContext = createContext(null)
 const verificationLabels = {
@@ -20,6 +21,26 @@ const verificationLabels = {
 
 function VerificationStatus({ status }) {
   return <span className="verificationStatus">{verificationLabels[status] || verificationLabels.not_submitted}</span>
+}
+
+function getSafeReturnPath(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null
+  try {
+    const url = new URL(value, window.location.origin)
+    if (url.origin !== window.location.origin || ['/login', '/register'].includes(url.pathname)) return null
+    return `${url.pathname}${url.search}${url.hash}`
+  } catch {
+    return null
+  }
+}
+
+function getLastVisitedPage() {
+  try {
+    return getSafeReturnPath(localStorage.getItem(LAST_PAGE_KEY))
+  } catch (error) {
+    console.warn('Saved return page could not be read.', error)
+    return null
+  }
 }
 
 async function api(path, options = {}) {
@@ -45,6 +66,17 @@ function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [showTimeoutWarning, setShowTimeoutWarning] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+
+  const rememberCurrentPage = useCallback(() => {
+    const currentPage = getSafeReturnPath(`${location.pathname}${location.search}${location.hash}`)
+    if (!currentPage) return
+    try {
+      localStorage.setItem(LAST_PAGE_KEY, currentPage)
+    } catch (error) {
+      console.warn('Current page could not be saved for return after sign-in.', error)
+    }
+  }, [location.pathname, location.search, location.hash])
 
   const recordLogout = (reason) => {
     try {
@@ -56,6 +88,7 @@ function AuthProvider({ children }) {
   }
 
   const performLogout = useCallback(async (reason) => {
+    rememberCurrentPage()
     recordLogout(reason)
     setUser(null)
     setShowTimeoutWarning(false)
@@ -65,7 +98,18 @@ function AuthProvider({ children }) {
     } catch (error) {
       console.error('Sign-out could not clear the server session.', error)
     }
-  }, [navigate])
+  }, [navigate, rememberCurrentPage])
+
+  useEffect(() => {
+    if (!user) return
+    const currentPage = getSafeReturnPath(`${location.pathname}${location.search}${location.hash}`)
+    if (!currentPage) return
+    try {
+      localStorage.setItem(LAST_PAGE_KEY, currentPage)
+    } catch (error) {
+      console.warn('Current page could not be saved for return after sign-in.', error)
+    }
+  }, [user, location.pathname, location.search, location.hash])
 
   useEffect(() => {
     let cancelled = false
@@ -90,6 +134,14 @@ function AuthProvider({ children }) {
             } catch (error) {
               console.warn('Session activity could not be saved.', error)
             }
+          }
+          try {
+            const logout = JSON.parse(localStorage.getItem(SESSION_LOGOUT_KEY) || 'null')
+            const returnTo = logout ? getLastVisitedPage() : null
+            if (returnTo) navigate(returnTo, { replace: true })
+            if (logout) localStorage.removeItem(SESSION_LOGOUT_KEY)
+          } catch (error) {
+            console.warn('Saved session return state could not be restored.', error)
           }
           setUser(body.data)
         } else {
@@ -453,8 +505,8 @@ function AuthPage({ mode }) {
     try {
       if (mode === 'register') await register(values)
       else await login({ email: values.email, password: values.password })
-      const returnToConsultants = location.state?.returnTo === '/consultants'
-      window.location.href = returnToConsultants ? '/consultants' : mode === 'register' ? '/dashboard' : '/'
+      const returnTo = getSafeReturnPath(location.state?.returnTo) || getLastVisitedPage()
+      window.location.href = mode === 'register' ? '/dashboard' : returnTo || '/'
     } catch (requestError) { setError(requestError.message) }
   }
   return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>{mode === 'login' && loggedOutForInactivity && <p className="notice" role="status">You were logged out due to inactivity. Please sign in again to continue.</p>}<button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>

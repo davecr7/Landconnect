@@ -20,6 +20,8 @@ Error:
 - `POST /api/auth/forgot-password`
 - `POST /api/auth/reset-password`
 
+Logging out, including the inactivity timeout, expires the authentication cookie only. It does not delete or deactivate the user's MongoDB account or related data. The client may retain the last visited route as navigation metadata and restore it after the user signs in again; it does not store account data in browser storage.
+
 ## Users
 - `GET /api/users/me`
 - `PATCH /api/users/me`
