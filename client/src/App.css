@@ -176,6 +176,13 @@
 .authDivider::before, .authDivider::after { content: ""; height: 1px; background: var(--border); flex: 1; }
 .checkLabel { flex-direction: row !important; align-items: center; text-transform: capitalize; }
 
+.sessionTimeoutOverlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(15, 25, 18, .58); }
+.sessionTimeoutDialog { width: min(440px, 100%); padding: 28px; background: #fff; border: 1px solid var(--border); box-shadow: 0 16px 48px rgba(0, 0, 0, .24); }
+.sessionTimeoutDialog h2 { margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: 27px; font-weight: 500; }
+.sessionTimeoutDialog p { color: var(--muted); line-height: 1.6; }
+.sessionTimeoutDialog button { border: 0; border-radius: 3px; background: var(--green); color: #fff; font-weight: 700; padding: 12px 17px; cursor: pointer; }
+.sessionTimeoutDialog button:hover { background: var(--green-dark); }
+
 .listingForm { max-width: 820px; background: #fff; border: 1px solid var(--border); padding: 24px; display: grid; gap: 18px; }
 .listingForm fieldset { border: 0; border-bottom: 1px solid var(--border); padding: 0 0 20px; display: grid; gap: 14px; }
 .listingForm legend { font-weight: 700; margin-bottom: 12px; }

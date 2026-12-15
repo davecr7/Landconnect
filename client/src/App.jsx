@@ -1,10 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './App.css'
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1').replace(/\/+$/, '')
 const currentYear = new Date().getFullYear()
 const INACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
+const INACTIVITY_WARNING_MS = 14 * 60 * 1000
+const LAST_ACTIVITY_KEY = 'lc_last_activity'
+const SESSION_LOGOUT_KEY = 'lc_session_logout'
 const AuthContext = createContext(null)
 const verificationLabels = {
   not_submitted: 'Documents not submitted',
@@ -40,47 +43,202 @@ async function api(path, options = {}) {
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [showTimeoutWarning, setShowTimeoutWarning] = useState(false)
+  const navigate = useNavigate()
+
+  const recordLogout = (reason) => {
+    try {
+      localStorage.setItem(SESSION_LOGOUT_KEY, JSON.stringify({ at: Date.now(), reason }))
+      localStorage.removeItem(LAST_ACTIVITY_KEY)
+    } catch (error) {
+      console.warn('Session logout state could not be synchronized between tabs.', error)
+    }
+  }
+
+  const performLogout = useCallback(async (reason) => {
+    recordLogout(reason)
+    setUser(null)
+    setShowTimeoutWarning(false)
+    navigate(reason === 'inactivity' ? '/login?reason=inactivity' : '/login', { replace: true })
+    try {
+      await api('/auth/logout', { method: 'POST' })
+    } catch (error) {
+      console.error('Sign-out could not clear the server session.', error)
+    }
+  }, [navigate])
+
   useEffect(() => {
-    api('/auth/me').then(body => setUser(body.data)).catch(() => setUser(null)).finally(() => setLoading(false))
-  }, [])
+    let cancelled = false
+    const initializeSession = async () => {
+      try {
+        const body = await api('/auth/me')
+        if (cancelled) return
+        if (body.data) {
+          let lastActivity
+          try {
+            lastActivity = Number(localStorage.getItem(LAST_ACTIVITY_KEY))
+          } catch (error) {
+            console.warn('Saved session activity could not be read.', error)
+          }
+          if (lastActivity && Date.now() - lastActivity >= INACTIVITY_TIMEOUT_MS) {
+            await performLogout('inactivity')
+            return
+          }
+          if (!lastActivity) {
+            try {
+              localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()))
+            } catch (error) {
+              console.warn('Session activity could not be saved.', error)
+            }
+          }
+          setUser(body.data)
+        } else {
+          setUser(null)
+          try {
+            const logout = JSON.parse(localStorage.getItem(SESSION_LOGOUT_KEY) || 'null')
+            if (logout?.reason === 'inactivity') navigate('/login?reason=inactivity', { replace: true })
+          } catch (error) {
+            console.warn('Saved session logout state could not be read.', error)
+          }
+        }
+      } catch {
+        if (!cancelled) setUser(null)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    initializeSession()
+    return () => { cancelled = true }
+  }, [navigate, performLogout])
+
   useEffect(() => {
     if (!user) return undefined
 
-    let timeoutId
-    const signOutAfterInactivity = async () => {
-      setUser(null)
-      try {
-        await api('/auth/logout', { method: 'POST' })
-      } catch (error) {
-        console.error('Automatic sign-out could not clear the server session.', error)
+    let lastActivityAt = Date.now()
+    let lastStorageWriteAt = 0
+    let warningTimer
+    let timeoutTimer
+    try {
+      const savedActivity = Number(localStorage.getItem(LAST_ACTIVITY_KEY))
+      if (savedActivity) lastActivityAt = savedActivity
+    } catch (error) {
+      console.warn('Saved session activity could not be read.', error)
+    }
+
+    const scheduleTimeout = () => {
+      window.clearTimeout(warningTimer)
+      window.clearTimeout(timeoutTimer)
+      const elapsed = Date.now() - lastActivityAt
+      if (elapsed >= INACTIVITY_TIMEOUT_MS) {
+        void performLogout('inactivity')
+        return
+      }
+      setShowTimeoutWarning(elapsed >= INACTIVITY_WARNING_MS)
+      if (elapsed < INACTIVITY_WARNING_MS) {
+        warningTimer = window.setTimeout(
+          () => setShowTimeoutWarning(true),
+          INACTIVITY_WARNING_MS - elapsed
+        )
+      }
+      timeoutTimer = window.setTimeout(
+        () => void performLogout('inactivity'),
+        INACTIVITY_TIMEOUT_MS - elapsed
+      )
+    }
+
+    const recordActivity = () => {
+      lastActivityAt = Date.now()
+      setShowTimeoutWarning(false)
+      if (lastActivityAt - lastStorageWriteAt >= 1000) {
+        lastStorageWriteAt = lastActivityAt
+        try {
+          localStorage.setItem(LAST_ACTIVITY_KEY, String(lastActivityAt))
+        } catch (error) {
+          console.warn('Session activity could not be synchronized between tabs.', error)
+        }
+      }
+      scheduleTimeout()
+    }
+
+    const onStorage = event => {
+      if (event.key === LAST_ACTIVITY_KEY && event.newValue) {
+        const sharedActivity = Number(event.newValue)
+        if (sharedActivity > lastActivityAt) {
+          lastActivityAt = sharedActivity
+          scheduleTimeout()
+        }
+      } else if (event.key === SESSION_LOGOUT_KEY && event.newValue) {
+        let logout
+        try {
+          logout = JSON.parse(event.newValue)
+        } catch (error) {
+          console.warn('A session logout event could not be read.', error)
+        }
+        if (logout) {
+          setUser(null)
+          setShowTimeoutWarning(false)
+          navigate(logout.reason === 'inactivity' ? '/login?reason=inactivity' : '/login', { replace: true })
+        }
       }
     }
-    const resetTimeout = () => {
-      window.clearTimeout(timeoutId)
-      timeoutId = window.setTimeout(signOutAfterInactivity, INACTIVITY_TIMEOUT_MS)
+
+    const activityEvents = ['pointerdown', 'pointermove', 'mousemove', 'keydown', 'scroll', 'wheel', 'touchstart', 'touchmove', 'touchend', 'click']
+    const handleActivity = () => {
+      if (Date.now() - lastActivityAt >= INACTIVITY_TIMEOUT_MS) {
+        void performLogout('inactivity')
+        return
+      }
+      recordActivity()
     }
-    const activityEvents = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart', 'click']
-    activityEvents.forEach(eventName => window.addEventListener(eventName, resetTimeout, { passive: true }))
-    resetTimeout()
+    activityEvents.forEach(eventName => window.addEventListener(eventName, handleActivity, { passive: true }))
+    window.addEventListener('storage', onStorage)
+    scheduleTimeout()
 
     return () => {
-      window.clearTimeout(timeoutId)
-      activityEvents.forEach(eventName => window.removeEventListener(eventName, resetTimeout))
+      window.clearTimeout(warningTimer)
+      window.clearTimeout(timeoutTimer)
+      activityEvents.forEach(eventName => window.removeEventListener(eventName, handleActivity))
+      window.removeEventListener('storage', onStorage)
     }
-  }, [user])
+  }, [user, performLogout, navigate])
+
+  const remainLoggedIn = () => {
+    setShowTimeoutWarning(false)
+    window.dispatchEvent(new Event('pointerdown'))
+  }
   const login = async values => {
     const body = await api('/auth/login', { method: 'POST', body: JSON.stringify(values) })
+    try {
+      localStorage.removeItem(SESSION_LOGOUT_KEY)
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()))
+    } catch (error) {
+      console.warn('Session state could not be updated after sign-in.', error)
+    }
     setUser(body.data)
   }
   const register = async values => {
     const body = await api('/auth/register', { method: 'POST', body: JSON.stringify(values) })
+    try {
+      localStorage.removeItem(SESSION_LOGOUT_KEY)
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()))
+    } catch (error) {
+      console.warn('Session state could not be updated after registration.', error)
+    }
     setUser(body.data)
   }
   const logout = async () => {
-    await api('/auth/logout', { method: 'POST' })
-    setUser(null)
+    await performLogout('manual')
   }
-  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    {children}
+    {showTimeoutWarning && <div className="sessionTimeoutOverlay">
+      <section className="sessionTimeoutDialog" role="alertdialog" aria-modal="true" aria-labelledby="session-timeout-title" aria-describedby="session-timeout-message">
+        <h2 id="session-timeout-title">Session about to expire</h2>
+        <p id="session-timeout-message">You have been inactive. For your security, you will be signed out in one minute.</p>
+        <button type="button" onClick={remainLoggedIn}>Remain logged in</button>
+      </section>
+    </div>}
+  </AuthContext.Provider>
 }
 
 const useAuth = () => useContext(AuthContext)
@@ -276,6 +434,7 @@ function AuthPage({ mode }) {
   const { login, register } = useAuth()
   const location = useLocation()
   const [values, setValues] = useState({ name: '', email: '', password: '', capabilities: ['buyer'] })
+  const loggedOutForInactivity = new URLSearchParams(location.search).get('reason') === 'inactivity'
   const [error, setError] = useState(() => {
     const messages = {
       account_exists: 'An account already exists for this email. Sign in with your password first.',
@@ -298,7 +457,7 @@ function AuthPage({ mode }) {
       window.location.href = returnToConsultants ? '/consultants' : mode === 'register' ? '/dashboard' : '/'
     } catch (requestError) { setError(requestError.message) }
   }
-  return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1><button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
+  return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>{mode === 'login' && loggedOutForInactivity && <p className="notice" role="status">You were logged out due to inactivity. Please sign in again to continue.</p>}<button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
     {mode === 'register' && <label>Full name<input value={values.name} onChange={e => setValues({ ...values, name: e.target.value })} required /></label>}
     <label>Email address<input type="email" value={values.email} onChange={e => setValues({ ...values, email: e.target.value })} required /></label>
     <label>Password<input type="password" minLength="8" value={values.password} onChange={e => setValues({ ...values, password: e.target.value })} required /></label>
