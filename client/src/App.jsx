@@ -308,6 +308,7 @@ function Header() {
       {user ? <>
         <Link to="/sell" onClick={() => setOpen(false)}>Sell Land</Link>
         <Link to="/dashboard" onClick={() => setOpen(false)}>Dashboard</Link>
+        {user.roles?.some(role => ['admin', 'moderator'].includes(role)) && <Link to="/admin" onClick={() => setOpen(false)}>Admin</Link>}
         <button className="linkButton" type="button" onClick={logout}>Sign out</button>
       </> : <><Link to="/login" onClick={() => setOpen(false)}>Sign in</Link><Link className="joinButton" to="/register" onClick={() => setOpen(false)}>Join</Link></>}
     </nav>

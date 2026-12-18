@@ -6,6 +6,7 @@
     "dev": "node --watch src/server.js",
     "build": "npm test",
     "start": "node src/server.js",
+    "admin:create": "node scripts/create-admin.js",
     "test": "node --test"
   },
   "dependencies": {

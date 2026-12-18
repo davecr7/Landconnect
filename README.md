@@ -88,6 +88,21 @@ Profiles are reviewed by a moderator/admin before they appear publicly; updates
 to a listed profile return it to review. Moderators can review submissions at
 `/admin`.
 
+## Admin setup
+
+Admin roles are assigned privately and cannot be created through public
+registration. Set the following server-only variables, then run this command
+from the repository root:
+
+```bash
+ADMIN_NAME="Your Name" ADMIN_EMAIL=you@example.com ADMIN_PASSWORD="<strong password>" npm run admin:create --prefix server
+```
+
+The command creates the account or promotes the existing account with that
+email to admin. Sign in at `/login`, then open `/admin` to review submitted
+listings. A seller's listing remains private until you choose **Approve and
+publish**.
+
 ## Tests and build
 
 ```bash
