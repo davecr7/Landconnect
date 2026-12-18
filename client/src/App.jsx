@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import './App.css'
 
@@ -65,6 +65,7 @@ function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [showTimeoutWarning, setShowTimeoutWarning] = useState(false)
+  const loggingOutRef = useRef(false)
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -88,15 +89,18 @@ function AuthProvider({ children }) {
   }
 
   const performLogout = useCallback(async (reason) => {
+    loggingOutRef.current = true
     rememberCurrentPage()
     recordLogout(reason)
     setUser(null)
     setShowTimeoutWarning(false)
-    navigate(reason === 'inactivity' ? '/login?reason=inactivity' : '/login', { replace: true })
     try {
       await api('/auth/logout', { method: 'POST' })
     } catch (error) {
       console.error('Sign-out could not clear the server session.', error)
+    } finally {
+      loggingOutRef.current = false
+      navigate(reason === 'inactivity' ? '/login?reason=inactivity' : '/login', { replace: true })
     }
   }, [navigate, rememberCurrentPage])
 
@@ -114,6 +118,10 @@ function AuthProvider({ children }) {
   useEffect(() => {
     let cancelled = false
     const initializeSession = async () => {
+      if (loggingOutRef.current) {
+        setLoading(false)
+        return
+      }
       try {
         const body = await api('/auth/me')
         if (cancelled) return
@@ -569,8 +577,8 @@ function SellLand() {
       }
       setSelectedImages([])
     } catch (error) {
-      setNotice(error.status === 404 && error.path === '/uploads/images'
-        ? 'Photo uploads are unavailable on the live API. Your listing was not created. Please have the API redeployed, then try again.'
+      setNotice(error.path === '/uploads/images' && [404, 503].includes(error.status)
+        ? 'Photo uploads are not available yet. The API needs the Cloudinary image-storage settings and a redeploy. Your listing was not created.'
         : error.message)
     }
     finally { setSubmitting(false) }

@@ -28,8 +28,7 @@ function issueSession(res, user) {
   res.cookie('lc_session', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
   })
 }
 
@@ -192,7 +191,11 @@ authRouter.post('/login', async (req, res, next) => {
 })
 
 authRouter.post('/logout', (_req, res) => {
-  res.clearCookie('lc_session')
+  res.clearCookie('lc_session', {
+    path: '/',
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+  })
   res.status(204).send()
 })
 

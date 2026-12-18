@@ -34,8 +34,10 @@ CLOUDINARY_API_SECRET=<Cloudinary API secret>
 ```
 
 Listing image uploads use Cloudinary. Configure the three `CLOUDINARY_` values
-in the server environment; keep the API secret server-side. The upload endpoint
-accepts up to 12 JPEG, PNG, or WebP images, up to 5 MB each.
+in the server environment; keep the API secret server-side. Production startup
+validates these settings so a deployment cannot appear healthy while photo
+uploads are unavailable. The upload endpoint accepts up to 12 JPEG, PNG, or
+WebP images, up to 5 MB each.
 Land-document submissions use the same Cloudinary credentials and are stored
 as authenticated private files. Sellers and moderators receive access only
 through the authenticated application; private document URLs are not returned

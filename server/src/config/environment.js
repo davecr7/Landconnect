@@ -19,6 +19,9 @@ export function validateProductionEnvironment() {
   }
   if (getAllowedOrigins().length === 0) errors.push('CLIENT_ORIGIN must contain at least one frontend origin')
   if (getAllowedOrigins().includes('*')) errors.push('CLIENT_ORIGIN cannot contain a wildcard')
+  for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) {
+    if (!process.env[key]) errors.push(`${key} is required for listing image uploads`)
+  }
 
   if (errors.length) throw new Error(`Invalid production environment: ${errors.join('; ')}`)
 }
