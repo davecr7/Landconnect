@@ -145,7 +145,7 @@ authRouter.get('/google/callback', async (req, res) => {
     if (user.accountStatus !== 'active') return redirectOAuthError(res, 'account_unavailable')
     issueSession(res, user)
     const origin = getAllowedOrigins()[0] || 'http://localhost:5173'
-    return res.redirect(303, new URL('/', origin).toString())
+    return res.redirect(303, new URL('/dashboard', origin).toString())
   } catch {
     return redirectOAuthError(res, 'google_login_failed')
   }

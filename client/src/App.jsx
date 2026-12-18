@@ -505,8 +505,7 @@ function AuthPage({ mode }) {
     try {
       if (mode === 'register') await register(values)
       else await login({ email: values.email, password: values.password })
-      const returnTo = getSafeReturnPath(location.state?.returnTo) || getLastVisitedPage()
-      window.location.href = mode === 'register' ? '/dashboard' : returnTo || '/'
+      window.location.href = '/dashboard'
     } catch (requestError) { setError(requestError.message) }
   }
   return <main className="authPage"><section className="authPanel"><img className="authLogo" src="/logo.png" alt="LandConnect" /><p className="eyebrow">{mode === 'register' ? 'Join LandConnect' : 'Welcome back'}</p><h1>{mode === 'register' ? 'Create your account' : 'Sign in'}</h1>{mode === 'login' && loggedOutForInactivity && <p className="notice" role="status">You were logged out due to inactivity. Please sign in again to continue.</p>}<button className="googleButton" type="button" onClick={() => window.location.assign(`${API}/auth/google`)}>Continue with Google</button><div className="authDivider"><span>or use email</span></div><form onSubmit={submit}>
